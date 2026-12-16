@@ -1,56 +1,54 @@
-# Welcome to your Expo app 👋
+# 📦 Scan-Journal
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Eine Barcode-Scanner-App, die aus jedem Scan ein Ereignis macht: scannen, anreichern, auswerten. Startete als Lernprojekt-Spike und wächst iterativ in Richtung persönlicher Vorrats-Manager.
 
-## Get started
+**Plattform:** Expo / React Native (iOS & Android) · **Sprache:** TypeScript
 
-1. Install dependencies
+## Features
 
-   ```bash
-   npm install
-   ```
+- 📷 **Barcode-Scanner** — Kamera erkennt EAN-13/8, Code128, Code39 und UPC direkt auf dem Gerät
+- 🔎 **Produkten-Anreicherung** — Name, Marke, Menge und Produktbild werden parallel über drei freie Datenbanken geladen: [Open Food Facts](https://world.openfoodfacts.org) (Lebensmittel), [Open Beauty Facts](https://world.openbeautyfacts.org) (Kosmetik) und [Open Products Facts](https://world.openproductsfacts.org) (Alltagsprodukte)
+- 📓 **Scan-Journal** — jeder Scan wird lokal mit Zeitstempel gespeichert, ganz ohne Account und ohne Backend
+- 🏷️ **Manuelles Nachtragen** — unbekannte Produkte lassen sich per Tipp umbenennen, Fehlscans per Long-press löschen
+- ⏳ **MHD-Erfassung** — nach dem Scan schlägt die App anhand der Produktkategorie eine plausible Haltbarkeit vor (Fisch 3 Tage, Joghurt 10, Schokolade 180 …), ein Tipp setzt sie
+- 🧺 **Bestand & Auswertung** — läuft-bald-ab-Liste, Bestandsübersicht mit „Verbraucht"-Button, Top-5-Produkte der Woche und die Erkennungsrate der Datenbanken
 
-2. Start the app
+## Architektur-Prinzipien
 
-   ```bash
-   npx expo start
-   ```
+- **Ereignisse speichern, Zustände berechnen** — der Bestand wird nie gespeichert, sondern aus dem Journal abgeleitet (`scans.filter(s => !s.consumedAt)`)
+- **Daten nur an einem Ort** — Auswertungen wie die Erkennungsrate werden aus dem Journal berechnet, nicht doppelt geführt
+- **On-device first** — kein Login, kein Server, funktioniert offline; die Produktdatenbanken sind der einzige externe Aufruf
 
-In the output, you'll find options to open the app in a
+## Projektstruktur
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/
+├── app/
+│   ├── index.tsx    # Scanner-Screen mit Kamera und MHD-Quick-Bar
+│   ├── journal.tsx  # Journal: Bestand, Läuft-bald-ab, Top 5
+│   └── _layout.tsx  # Navigation (expo-router)
+└── lib/
+    ├── storage.ts     # Lokale Persistenz (AsyncStorage)
+    ├── off.ts         # Parallel-Abfrage der Open-Facts-Datenbanken
+    ├── shelflife.ts   # Kategorie → Haltbarkeits-Defaults
+    └── dates.ts       # Datums-Helfer
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Loslegen
 
-### Other setup steps
+Voraussetzung: [Node.js](https://nodejs.org) und die [Expo Go App](https://expo.dev/go) auf dem Smartphone.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npm install
+npm start
+```
 
-## Learn more
+Dann den QR-Code mit Expo Go scannen (Handy und Rechner im selben Netzwerk) — oder in Expo Go die angezeigte `exp://`-URL eingeben.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Roadmap
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- [ ] EAS Build: installierbare App statt Expo Go
+- [ ] Produktbilder in den Listen anzeigen
+- [ ] Einkaufsliste aus abgelaufenen Beständen ableiten
+- [ ] Scans an die Open-Facts-Community zurückspenden
+- [ ] Später: Sync über mehrere Geräte (z. B. für die WG)
