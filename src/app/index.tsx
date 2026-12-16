@@ -39,8 +39,10 @@ export default function ScannerScreen() {
   const [editing, setEditing] = useState<Scan | null>(null);
   const [editName, setEditName] = useState("");
   const [editExpiry, setEditExpiry] = useState("");
-  // MHD-Quick-Bar: der zuletzt gescannte Eintrag wartet auf ein Datum
+  // MHD-Quick-Bar: der zuletzt gescannte Eintrag wartet auf ein Datum.
+  // Auswahl first, Schreiben nur auf Speichern — so kann man +1 M mehrfach drücken.
   const [pending, setPending] = useState<(Scan & { suggestedDays: number }) | null>(null);
+  const [selectedDays, setSelectedDays] = useState<number | null>(null);
 
   const refresh = useCallback(() => {
     loadScans().then((s) => setScans(s.slice(0, 20)));
@@ -106,6 +108,7 @@ export default function ScannerScreen() {
       if (info) {
         const suggested = suggestShelfLifeDays(info.categories) ?? FALLBACK_DAYS;
         setPending({ ...updated, suggestedDays: suggested });
+        setSelectedDays(null);
       }
     },
     []
@@ -153,28 +156,36 @@ export default function ScannerScreen() {
       {pending && (
         <View style={styles.pendingBar}>
           <Text style={styles.pendingText} numberOfLines={1}>
-            MHD {pending.name ? `– ${pending.name}` : ""}:
+            MHD {pending.name ? `– ${pending.name}` : ""}:{" "}
+            {selectedDays === null
+              ? "nichts gewählt"
+              : `${formatDate(addDays(selectedDays))} (+${Math.round(selectedDays / 30)} Monate)`}
           </Text>
           <View style={styles.pendingButtons}>
             <Pressable
-              style={[styles.pendingBtn, styles.pendingBtnPrimary]}
-              onPress={() => setExpiry(pending.timestamp, pending.suggestedDays)}
+              style={styles.pendingBtn}
+              onPress={() => setSelectedDays((d) => Math.max((d ?? 0) - 30, 0))}
             >
-              <Text style={styles.pendingBtnPrimaryText}>
-                +{pending.suggestedDays} T
-              </Text>
+              <Text style={styles.pendingBtnText}>−1 M</Text>
             </Pressable>
             <Pressable
-              style={styles.pendingBtn}
-              onPress={() => setExpiry(pending.timestamp, 30)}
+              style={[styles.pendingBtn, selectedDays !== null && styles.pendingBtnActive]}
+              onPress={() => setSelectedDays((d) => (d ?? 0) + 30)}
             >
               <Text style={styles.pendingBtnText}>+1 M</Text>
             </Pressable>
             <Pressable
               style={styles.pendingBtn}
-              onPress={() => setExpiry(pending.timestamp, 180)}
+              onPress={() => setSelectedDays(pending.suggestedDays)}
             >
-              <Text style={styles.pendingBtnText}>+6 M</Text>
+              <Text style={styles.pendingBtnText}>+{pending.suggestedDays} T</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.pendingBtn, styles.pendingBtnPrimary, selectedDays === null && styles.pendingBtnDisabled]}
+              disabled={selectedDays === null}
+              onPress={() => setExpiry(pending.timestamp, selectedDays)}
+            >
+              <Text style={styles.pendingBtnPrimaryText}>Speichern</Text>
             </Pressable>
             <Pressable style={styles.pendingBtn} onPress={() => setPending(null)}>
               <Text style={styles.pendingBtnText}>Später</Text>
@@ -330,7 +341,9 @@ const styles = StyleSheet.create({
   pendingText: { color: "#cfe3ff", fontSize: 12, fontWeight: "600" },
   pendingButtons: { flexDirection: "row", gap: 8, marginTop: 8 },
   pendingBtn: { backgroundColor: "#24334f", borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 },
+  pendingBtnActive: { backgroundColor: "#2c4a7c" },
   pendingBtnPrimary: { backgroundColor: "#3b82f6" },
+  pendingBtnDisabled: { opacity: 0.4 },
   pendingBtnText: { color: "#cfe3ff", fontSize: 13, fontWeight: "600" },
   pendingBtnPrimaryText: { color: "#fff", fontSize: 13, fontWeight: "700" },
   list: { flex: 1 },
