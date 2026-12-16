@@ -135,7 +135,7 @@ export default function ScannerScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right", "bottom"]}>
       <CameraView
         style={styles.camera}
         barcodeScannerSettings={{
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#faf5ec" },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "#faf5ec", gap: 16 },
   hint: { color: "#3d3327", textAlign: "center", fontSize: 15 },
-  camera: { flex: 2 },
+  camera: { height: 260 },
   overlay: { flex: 1, alignItems: "center", justifyContent: "flex-end", padding: 24 },
   overlayText: { color: "#fff", backgroundColor: "rgba(61,51,39,0.7)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
   statusRow: { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#ece2cf", borderStyle: "dashed" },
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   rowTitle: { color: "#3d3327", fontSize: 15, fontWeight: "700" },
   rowSub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
   renameHint: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
-  journalButton: { margin: 12, marginBottom: 4, backgroundColor: "#2f7d4f", borderRadius: 22, paddingVertical: 14, alignItems: "center" },
+  journalButton: { marginHorizontal: 12, marginBottom: 8, marginTop: 4, backgroundColor: "#2f7d4f", borderRadius: 22, paddingVertical: 14, alignItems: "center" },
   journalButtonText: { color: "#fff", fontWeight: "800" },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(61,51,39,0.55)", alignItems: "center", justifyContent: "center", padding: 24 },
   modalCard: { width: "100%", maxWidth: 400, backgroundColor: "#fffdf8", borderRadius: 20, padding: 20 },
