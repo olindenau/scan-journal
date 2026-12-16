@@ -1,0 +1,198 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Alert,
+  Button,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { daysUntil, formatDate } from "../lib/dates";
+import { clearScans, loadScans, updateScan, Scan } from "../lib/storage";
+
+const SOON_DAYS = 7;
+
+export default function JournalScreen() {
+  const [scans, setScans] = useState<Scan[]>([]);
+
+  const refresh = React.useCallback(() => {
+    loadScans().then(setScans);
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  // Abgeleitete Sichten — Bestand wird nie gespeichert, nur berechnet:
+  const view = useMemo(() => {
+    const open = scans.filter((s) => !s.consumedAt);
+    const consumed = scans.filter((s) => s.consumedAt);
+    const soon = open
+      .filter((s) => s.expiresAt !== undefined && daysUntil(s.expiresAt) <= SOON_DAYS)
+      .sort((a, b) => (a.expiresAt ?? 0) - (b.expiresAt ?? 0));
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const counts = new Map<string, { name: string; count: number }>();
+    for (const s of scans) {
+      if (s.timestamp < weekAgo) continue;
+      const label = s.name ?? `#${s.code}`;
+      const entry = counts.get(s.code) ?? { name: label, count: 0 };
+      entry.count += 1;
+      counts.set(s.code, entry);
+    }
+    const topWeek = [...counts.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+    const recognized = scans.filter((s) => s.name).length;
+    const rate = scans.length > 0 ? Math.round((recognized / scans.length) * 100) : null;
+    return { open, consumed, soon, topWeek, rate };
+  }, [scans]);
+
+  const markConsumed = (scan: Scan) => updateScan(scan.timestamp, { consumedAt: Date.now() }).then(refresh);
+
+  const renderOpenItem = (item: Scan, showDelete = false) => {
+    const left = item.expiresAt ? daysUntil(item.expiresAt) : null;
+    const urgent = left !== null && left <= 3;
+    return (
+      <Pressable
+        key={String(item.timestamp)}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        onLongPress={() =>
+          Alert.alert("Scan löschen?", item.name ?? `#${item.code}`, [
+            { text: "Abbrechen", style: "cancel" },
+            {
+              text: "Löschen",
+              style: "destructive",
+              onPress: async () => {
+                const { removeScan } = await import("../lib/storage");
+                await removeScan(item.timestamp);
+                refresh();
+              },
+            },
+          ])
+        }
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowTitle} numberOfLines={1}>
+            {item.name ?? `Unbekanntes Produkt #${item.code}`}
+          </Text>
+          <Text style={styles.rowSub} numberOfLines={1}>
+            {[
+              item.brand,
+              item.quantity,
+              new Date(item.timestamp).toLocaleDateString("de-DE"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+          {item.expiresAt !== undefined && (
+            <Text style={[styles.rowExpiry, urgent && styles.rowExpiryUrgent]}>
+              MHD: {formatDate(item.expiresAt)}
+              {left !== null &&
+                (left < 0 ? " (überfällig!)" : ` (in ${left} Tg.)`)}
+            </Text>
+          )}
+        </View>
+        <Pressable
+          style={styles.consumeBtn}
+          onPress={() => markConsumed(item)}
+        >
+          <Text style={styles.consumeBtnText}>
+            {showDelete ? "Verbraucht" : "Verbraucht"}
+          </Text>
+        </Pressable>
+      </Pressable>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+      <View style={styles.statsCard}>
+        <Text style={styles.statsLabel}>
+          Bestand: {view.open.length} offen · {view.consumed.length} verbraucht
+        </Text>
+        <Text style={styles.statsValue}>
+          {view.rate === null
+            ? "Noch keine Scans"
+            : `Erkennungsrate: ${view.rate} %`}
+        </Text>
+      </View>
+
+      {view.soon.length > 0 && (
+        <>
+          <Text style={styles.sectionTitle}>
+            Läuft bald ab ({view.soon.length})
+          </Text>
+          {view.soon.map((s) => renderOpenItem(s))}
+        </>
+      )}
+
+      <Text style={styles.sectionTitle}>Bestand ({view.open.length})</Text>
+      <FlatList
+        data={view.open}
+        keyExtractor={(item) => String(item.timestamp)}
+        ListEmptyComponent={
+          <Text style={styles.empty}>
+            Bestand leer – scanne etwas, oder alles ist verbraucht. 🎉
+          </Text>
+        }
+        renderItem={({ item }) => renderOpenItem(item)}
+      />
+
+      <Text style={styles.sectionTitle}>Top 5 – letzte 7 Tage</Text>
+      {view.topWeek.length === 0 ? (
+        <Text style={styles.empty}>Diese Woche noch keine Scans.</Text>
+      ) : (
+        view.topWeek.map((t, i) => (
+          <View key={t.name} style={styles.topRow}>
+            <Text style={styles.rank}>{i + 1}.</Text>
+            <Text style={styles.topName} numberOfLines={1}>
+              {t.name}
+            </Text>
+            <Text style={styles.count}>{t.count}×</Text>
+          </View>
+        ))
+      )}
+
+      <Button
+        title="Journal löschen"
+        color="#c0392b"
+        onPress={() =>
+          Alert.alert("Journal löschen?", "Alle Scans werden entfernt.", [
+            { text: "Abbrechen", style: "cancel" },
+            {
+              text: "Löschen",
+              style: "destructive",
+              onPress: async () => {
+                await clearScans();
+                refresh();
+              },
+            },
+          ])
+        }
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#101014", paddingHorizontal: 16 },
+  statsCard: { backgroundColor: "#1c1c22", borderRadius: 12, padding: 14, marginTop: 8 },
+  statsLabel: { color: "#8a8a92", fontSize: 13 },
+  statsValue: { color: "#9fe8a9", fontSize: 17, fontWeight: "700", marginTop: 4 },
+  sectionTitle: { color: "#fff", fontWeight: "700", fontSize: 16, marginTop: 16, marginBottom: 4 },
+  topRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
+  rank: { color: "#8a8a92", width: 28 },
+  topName: { color: "#f0f0f2", flex: 1 },
+  count: { color: "#9fe8a9", fontWeight: "700" },
+  empty: { color: "#777", marginTop: 8, marginBottom: 8 },
+  row: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#222228" },
+  rowPressed: { backgroundColor: "#1c1c22" },
+  rowTitle: { color: "#f0f0f2", fontSize: 15, fontWeight: "600" },
+  rowSub: { color: "#8a8a92", fontSize: 12, marginTop: 2 },
+  rowExpiry: { color: "#e0c36a", fontSize: 12, marginTop: 2, fontWeight: "600" },
+  rowExpiryUrgent: { color: "#ff6b6b" },
+  consumeBtn: { marginLeft: 8, backgroundColor: "#22402e", borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 },
+  consumeBtnText: { color: "#9fe8a9", fontSize: 12, fontWeight: "700" },
+});
