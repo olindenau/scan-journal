@@ -14,6 +14,7 @@ import {
   Text,
   TextInput,
   View,
+  ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatDate, addDays, daysUntil } from "../lib/dates";
@@ -317,27 +318,32 @@ export default function ScannerScreen() {
               placeholder="Produktname, z. B. Hafermilch Barista"
               placeholderTextColor="#9a8b72"
             />
-            {editHasDate ? (
-              <>
-                <DateTimePicker
-                  value={editDate}
-                  mode="date"
-                  display="spinner"
-                  locale="de-DE"
-                  onChange={(_, d) => d && setEditDate(d)}
-                />
-                <Pressable onPress={() => setEditHasDate(false)}>
-                  <Text style={styles.removeDateText}>MHD entfernen</Text>
+            {/* Das Rad ist hoch: scrollbar halten, damit Speichern erreichbar bleibt */}
+            <ScrollView
+              style={styles.pickerScroll}
+              nestedScrollEnabled
+            >
+              {editHasDate ? (
+                <>
+                  <DateTimePicker
+                    value={editDate}
+                    mode="date"
+                    display="spinner"
+                    onChange={(_, d) => d && setEditDate(d)}
+                  />
+                  <Pressable onPress={() => setEditHasDate(false)}>
+                    <Text style={styles.removeDateText}>MHD entfernen</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable
+                  style={styles.setDateBtn}
+                  onPress={() => setEditHasDate(true)}
+                >
+                  <Text style={styles.setDateBtnText}>MHD setzen</Text>
                 </Pressable>
-              </>
-            ) : (
-              <Pressable
-                style={styles.setDateBtn}
-                onPress={() => setEditHasDate(true)}
-              >
-                <Text style={styles.setDateBtnText}>MHD setzen</Text>
-              </Pressable>
-            )}
+              )}
+            </ScrollView>
             <View style={styles.modalButtons}>
               <Pressable style={styles.modalBtn} onPress={() => setEditing(null)}>
                 <Text style={styles.modalBtnText}>Abbrechen</Text>
@@ -416,6 +422,7 @@ const styles = StyleSheet.create({
   modalTitle: { color: "#3d3327", fontSize: 17, fontWeight: "800" },
   modalSub: { color: "#9a8b72", fontSize: 12, marginTop: 4 },
   modalInput: { backgroundColor: "#f5f0e6", color: "#3d3327", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginTop: 12, fontSize: 15 },
+  pickerScroll: { flexGrow: 0, maxHeight: 300 },
   modalButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 10, marginTop: 16 },
   modalBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20 },
   modalBtnPrimary: { backgroundColor: "#b35c2e" },
