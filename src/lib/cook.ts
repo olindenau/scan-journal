@@ -47,10 +47,13 @@ function matchProduct(
   );
 }
 
-export function findRecipes(selected: Scan[]): RecipeMatch[] {
+export function findRecipes(
+  selected: Scan[],
+  library: Recipe[] = recipes
+): RecipeMatch[] {
   const results: RecipeMatch[] = [];
 
-  for (const recipe of recipes) {
+  for (const recipe of library) {
     const used = new Set<number>();
     const owned: IngredientStatus[] = [];
     const missing: IngredientStatus[] = [];

@@ -21,6 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { formatDate, addDays, daysUntil } from "../lib/dates";
 import { badgeInfo } from "../lib/badge";
 import { fetchProductInfo } from "../lib/off";
+import { RECIPE_QR_PREFIX, importRecipePayload } from "../lib/recipeShare";
 import { FALLBACK_DAYS, suggestShelfLifeDays } from "../lib/shelflife";
 import {
   appendScan,
@@ -83,6 +84,17 @@ export default function ScannerScreen() {
         return; // gleicher Code kurz hintereinander → ignorieren
       }
       lastScan.current = { code, at: now };
+
+      // Rezept-QR? Dann importieren statt als Produkt speichern.
+      if (code.startsWith(RECIPE_QR_PREFIX)) {
+        const res = await importRecipePayload(code);
+        if (res && "recipe" in res) {
+          setStatus(`${res.recipe.emoji} Rezept „${res.recipe.title}" importiert ✓`);
+        } else if (res && "error" in res) {
+          setStatus(res.error);
+        }
+        return;
+      }
 
       const scan: Scan = { code, timestamp: now };
       setStatus(`#${code} gespeichert – Produkte werden gesucht …`);
@@ -153,7 +165,7 @@ export default function ScannerScreen() {
       <CameraView
         style={styles.camera}
         barcodeScannerSettings={{
-          barcodeTypes: ["ean13", "ean8", "code128", "code39", "upc_a", "upc_e"],
+          barcodeTypes: ["ean13", "ean8", "code128", "code39", "upc_a", "upc_e", "qr"],
         }}
         onBarcodeScanned={({ data }) => handleScan(data)}
       >

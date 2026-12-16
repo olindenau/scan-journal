@@ -1,24 +1,42 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Recipe, recipes as builtinRecipes } from "../data/recipes";
 import { findRecipes, shoppingList, RecipeMatch } from "../lib/cook";
+import { recipeToQrPayload } from "../lib/recipeShare";
+import {
+  deleteUserRecipe,
+  loadUserRecipes,
+} from "../lib/userRecipes";
 import { loadScans, Scan } from "../lib/storage";
 
 export default function RecipesScreen() {
+  const router = useRouter();
   const params = useLocalSearchParams<{ ids?: string }>();
   const [scans, setScans] = useState<Scan[]>([]);
+  const [userRecipes, setUserRecipes] = useState<Recipe[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [shareRecipe, setShareRecipe] = useState<Recipe | null>(null);
 
   useEffect(() => {
     loadScans().then(setScans);
+    loadUserRecipes().then(setUserRecipes);
   }, []);
+
+  const library = useMemo(
+    () => [...userRecipes, ...builtinRecipes],
+    [userRecipes]
+  );
 
   const selected = useMemo(() => {
     const ids = (params.ids ?? "")
@@ -28,7 +46,7 @@ export default function RecipesScreen() {
     return scans.filter((s) => ids.includes(s.timestamp) && !s.consumedAt);
   }, [scans, params.ids]);
 
-  const matches = useMemo(() => findRecipes(selected), [selected]);
+  const matches = useMemo(() => findRecipes(selected, library), [selected, library]);
 
   return (
     <SafeAreaView
@@ -50,8 +68,8 @@ export default function RecipesScreen() {
 
         {matches.length === 0 && selected.length > 0 && (
           <Text style={styles.empty}>
-            Keine Rezepte gefunden — die Bibliothek kennt noch wenige
-            Grundrezepte. Mehr Produkte ausprobieren!
+            Keine passenden Rezepte gefunden — mehr Produkte ausprobieren oder
+            unten eigene anlegen!
           </Text>
         )}
 
@@ -65,7 +83,116 @@ export default function RecipesScreen() {
             }
           />
         ))}
+
+        <View style={styles.libHead}>
+          <Text style={styles.libTitle}>
+            Alle Rezepte ({library.length})
+          </Text>
+          <Pressable
+            style={styles.createBtn}
+            onPress={() => router.push("/recipe-form")}
+          >
+            <Text style={styles.createBtnText}>＋ Eigenes</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.libHint}>
+          QR zeigen = teilen · Rezept-QR einfach im Haupt-Scanner scannen, um es
+          zu importieren.
+        </Text>
+
+        {library.map((r) => {
+          const isUser = userRecipes.some((u) => u.id === r.id);
+          return (
+            <View key={r.id} style={styles.libRow}>
+              <Text style={styles.libEmoji}>{r.emoji}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.libName} numberOfLines={1}>
+                  {r.title}
+                </Text>
+                <Text style={styles.libSub}>
+                  {r.timeMin} Min · {r.ingredients.length} Zutaten
+                  {isUser ? " · eigen" : ""}
+                </Text>
+              </View>
+              <Pressable
+                style={styles.libBtn}
+                onPress={() => setShareRecipe(r)}
+              >
+                <Text style={styles.libBtnText}>QR</Text>
+              </Pressable>
+              {isUser && (
+                <>
+                  <Pressable
+                    style={styles.libBtn}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/recipe-form",
+                        params: { id: r.id },
+                      })
+                    }
+                  >
+                    <Text style={styles.libBtnText}>✎</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.libBtn}
+                    onPress={() =>
+                      Alert.alert("Rezept löschen?", r.title, [
+                        { text: "Abbrechen", style: "cancel" },
+                        {
+                          text: "Löschen",
+                          style: "destructive",
+                          onPress: () => {
+                            deleteUserRecipe(r.id).then(setUserRecipes);
+                            setExpandedId(null);
+                          },
+                        },
+                      ])
+                    }
+                  >
+                    <Text style={styles.libBtnDelete}>🗑</Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          );
+        })}
       </ScrollView>
+
+      {/* QR-Teilen-Modal: anderer Handy-Scanner liest den Code direkt ein */}
+      <Modal
+        visible={shareRecipe !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShareRecipe(null)}
+      >
+        <Pressable style={styles.qrBackdrop} onPress={() => setShareRecipe(null)}>
+          <Pressable style={styles.qrCard} onPress={() => {}}>
+            <Text style={styles.qrTitle}>
+              {shareRecipe?.emoji} {shareRecipe?.title}
+            </Text>
+            {shareRecipe && (
+              <View style={styles.qrBox}>
+                <QRCode
+                  value={recipeToQrPayload(shareRecipe)}
+                  size={230}
+                  backgroundColor="#fffdf8"
+                  color="#3d3327"
+                />
+              </View>
+            )}
+            <Text style={styles.qrNote}>
+              Zum Teilen mit Scan-Journal scannen — das Rezept landet direkt in
+              der Bibliothek.
+            </Text>
+            <Pressable
+              style={styles.qrClose}
+              onPress={() => setShareRecipe(null)}
+            >
+              <Text style={styles.qrCloseText}>Fertig</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -200,4 +327,23 @@ const styles = StyleSheet.create({
   ingTextMissing: { color: "#b3401e", fontSize: 13, flex: 1 },
   step: { color: "#3d3327", fontSize: 13, lineHeight: 19, marginBottom: 4 },
   shopItem: { color: "#b35c2e", fontSize: 13, marginBottom: 3, fontWeight: "600" },
+  libHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 20 },
+  libTitle: { color: "#3d3327", fontWeight: "800", fontSize: 16 },
+  createBtn: { backgroundColor: "#2f7d4f", borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 },
+  createBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  libHint: { color: "#9a8b72", fontSize: 12, marginVertical: 8, lineHeight: 17 },
+  libRow: { flexDirection: "row", alignItems: "center", backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", padding: 10, marginBottom: 8 },
+  libEmoji: { fontSize: 20, marginRight: 8 },
+  libName: { color: "#3d3327", fontSize: 14, fontWeight: "700" },
+  libSub: { color: "#9a8b72", fontSize: 11, marginTop: 1 },
+  libBtn: { backgroundColor: "#e3efe6", borderRadius: 10, paddingHorizontal: 9, paddingVertical: 6, marginLeft: 6 },
+  libBtnText: { color: "#2f7d4f", fontWeight: "800", fontSize: 12 },
+  libBtnDelete: { color: "#b3401e", fontSize: 12 },
+  qrBackdrop: { flex: 1, backgroundColor: "rgba(61,51,39,0.55)", alignItems: "center", justifyContent: "center", padding: 24 },
+  qrCard: { width: "100%", maxWidth: 340, backgroundColor: "#fffdf8", borderRadius: 20, padding: 20, alignItems: "center" },
+  qrTitle: { color: "#3d3327", fontSize: 16, fontWeight: "800", marginBottom: 14, textAlign: "center" },
+  qrBox: { padding: 12, borderRadius: 12, backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf" },
+  qrNote: { color: "#9a8b72", fontSize: 12, textAlign: "center", marginTop: 12, lineHeight: 17 },
+  qrClose: { backgroundColor: "#2f7d4f", borderRadius: 20, paddingVertical: 10, paddingHorizontal: 28, marginTop: 14 },
+  qrCloseText: { color: "#fff", fontWeight: "800" },
 });
