@@ -108,10 +108,11 @@ export default function RecipeFormScreen() {
         <Text style={styles.label}>Zutaten</Text>
         <Text style={styles.help}>
           Mengen gelten <Text style={styles.helpBold}>pro Person in Gramm</Text>.
-          Über Schlüsselwörter findet die App die Zutat in deinen gescannten
-          Produkten: Enthält ein Produktname ein Schlüsselwort, passt es.
-          Beispiel: Zutat „Mehl" mit den Schlüsselwörtern „mehl, flour" erkennt
-          „Weizenmehl Type 405".
+          Der Zutatenname wird <Text style={styles.helpBold}>automatisch</Text>{" "}
+          zum Auffinden gescannter Produkte benutzt („Mehl" findet
+          „Weizenmehl Type 405"). Zusätzliche Schlüsselwörter brauchst du nur
+          für Abkürzungen oder andere Namen — z. B. „möhre, carrot" bei der
+          Zutat „Karotten".
         </Text>
         {ingredients.map((g, i) => (
           <View key={i} style={styles.ingCard}>
@@ -144,7 +145,7 @@ export default function RecipeFormScreen() {
               style={[styles.input, styles.kwInput]}
               value={g.keywords}
               onChangeText={(t) => updateIngredient(i, { keywords: t })}
-              placeholder="Schlüsselwörter (Komma), z. B. mehl, flour"
+              placeholder="Weitere Schlüsselwörter (optional), z. B. möhre, carrot"
               placeholderTextColor="#9a8b72"
             />
           </View>

@@ -40,10 +40,13 @@ function matchProduct(
   products: Scan[],
   used: Set<number>
 ): Scan | undefined {
+  // Der Zutatenname gilt immer als implizites Schlüsselwort —
+  // zusätzliche Schlüsselwörter sind nur für Abkürzungen/Synonyme nötig.
+  const keywords = [ing.name.toLowerCase(), ...ing.keywords];
   return products.find(
     (p) =>
       !used.has(p.timestamp) &&
-      ing.keywords.some((k) => (p.name ?? "").toLowerCase().includes(k))
+      keywords.some((k) => k.length > 2 && (p.name ?? "").toLowerCase().includes(k))
   );
 }
 
