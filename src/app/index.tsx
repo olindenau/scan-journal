@@ -1,3 +1,4 @@
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
@@ -39,7 +40,8 @@ export default function ScannerScreen() {
   // Modal-Zustand: welcher Scan wird gerade bearbeitet, was steht in den Feldern
   const [editing, setEditing] = useState<Scan | null>(null);
   const [editName, setEditName] = useState("");
-  const [editExpiry, setEditExpiry] = useState("");
+  const [editDate, setEditDate] = useState(new Date());
+  const [editHasDate, setEditHasDate] = useState(false);
   // MHD-Quick-Bar: der zuletzt gescannte Eintrag wartet auf ein Datum.
   // Auswahl first, Schreiben nur auf Speichern — so kann man +1 M mehrfach drücken.
   const [pending, setPending] = useState<(Scan & { suggestedDays: number }) | null>(null);
@@ -226,11 +228,10 @@ export default function ScannerScreen() {
               onPress={() => {
                 setEditing(item);
                 setEditName(item.name ?? "");
-                setEditExpiry(
-                  item.expiresAt
-                    ? new Date(item.expiresAt).toISOString().slice(0, 10)
-                    : ""
+                setEditDate(
+                  item.expiresAt ? new Date(item.expiresAt) : new Date()
                 );
+                setEditHasDate(item.expiresAt !== undefined);
               }}
               onLongPress={() =>
                 Alert.alert("Scan löschen?", item.name ?? `#${item.code}`, [
@@ -305,7 +306,9 @@ export default function ScannerScreen() {
           <Pressable style={styles.modalCard} onPress={() => {}}>
             <Text style={styles.modalTitle}>Produkt bearbeiten</Text>
             <Text style={styles.modalSub}>
-              Code #{editing?.code} — Felder leer lassen zum Entfernen
+              Code #{editing?.code} · {editHasDate
+                ? `MHD: ${editDate.toLocaleDateString("de-DE")}`
+                : "kein MHD gesetzt"}
             </Text>
             <TextInput
               style={styles.modalInput}
@@ -314,13 +317,27 @@ export default function ScannerScreen() {
               placeholder="Produktname, z. B. Hafermilch Barista"
               placeholderTextColor="#9a8b72"
             />
-            <TextInput
-              style={styles.modalInput}
-              value={editExpiry}
-              onChangeText={setEditExpiry}
-              placeholder="MHD als JJJJ-MM-TT, z. B. 2026-02-14"
-              placeholderTextColor="#9a8b72"
-            />
+            {editHasDate ? (
+              <>
+                <DateTimePicker
+                  value={editDate}
+                  mode="date"
+                  display="spinner"
+                  locale="de-DE"
+                  onChange={(_, d) => d && setEditDate(d)}
+                />
+                <Pressable onPress={() => setEditHasDate(false)}>
+                  <Text style={styles.removeDateText}>MHD entfernen</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable
+                style={styles.setDateBtn}
+                onPress={() => setEditHasDate(true)}
+              >
+                <Text style={styles.setDateBtnText}>MHD setzen</Text>
+              </Pressable>
+            )}
             <View style={styles.modalButtons}>
               <Pressable style={styles.modalBtn} onPress={() => setEditing(null)}>
                 <Text style={styles.modalBtnText}>Abbrechen</Text>
@@ -341,12 +358,7 @@ export default function ScannerScreen() {
   async function saveEdit() {
     if (!editing) return;
     const name = editName.trim() || undefined;
-    // Datum parsen: nur gültige JJJJ-MM-TT-Eingaben werden übernommen
-    let expiresAt: number | undefined;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(editExpiry.trim())) {
-      const parsed = new Date(`${editExpiry.trim()}T12:00:00`);
-      if (!Number.isNaN(parsed.getTime())) expiresAt = parsed.getTime();
-    }
+    const expiresAt = editHasDate ? editDate.getTime() : undefined;
     await updateScan(editing.timestamp, { name, expiresAt });
     setEditing(null);
     setPending(null);
@@ -409,4 +421,7 @@ const styles = StyleSheet.create({
   modalBtnPrimary: { backgroundColor: "#b35c2e" },
   modalBtnText: { color: "#9a8b72", fontWeight: "700" },
   modalBtnPrimaryText: { color: "#fff", fontWeight: "800" },
+  removeDateText: { color: "#b3401e", textAlign: "center", fontSize: 13, fontWeight: "700", marginTop: 6 },
+  setDateBtn: { backgroundColor: "#e3efe6", borderRadius: 20, paddingVertical: 12, alignItems: "center", marginTop: 14 },
+  setDateBtnText: { color: "#2f7d4f", fontWeight: "800", fontSize: 14 },
 });
