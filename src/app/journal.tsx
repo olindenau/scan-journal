@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   FlatList,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -51,9 +52,10 @@ export default function JournalScreen() {
 
   const markConsumed = (scan: Scan) => updateScan(scan.timestamp, { consumedAt: Date.now() }).then(refresh);
 
-  const renderOpenItem = (item: Scan, showDelete = false) => {
+  const renderOpenItem = (item: Scan) => {
     const left = item.expiresAt ? daysUntil(item.expiresAt) : null;
     const urgent = left !== null && left <= 3;
+    const showBadge = left !== null && left <= 7;
     return (
       <Pressable
         key={String(item.timestamp)}
@@ -73,7 +75,14 @@ export default function JournalScreen() {
           ])
         }
       >
-        <View style={{ flex: 1 }}>
+        {item.imageUrl ? (
+          <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
+        ) : (
+          <View style={styles.thumbFallback}>
+            <Text style={styles.thumbEmoji}>📦</Text>
+          </View>
+        )}
+        <View style={styles.itemInfo}>
           <Text style={styles.rowTitle} numberOfLines={1}>
             {item.name ?? `Unbekanntes Produkt #${item.code}`}
           </Text>
@@ -81,27 +90,35 @@ export default function JournalScreen() {
             {[
               item.brand,
               item.quantity,
-              new Date(item.timestamp).toLocaleDateString("de-DE"),
+              item.expiresAt !== undefined
+                ? `MHD ${formatDate(item.expiresAt)}`
+                : null,
+              `gescannt ${new Date(item.timestamp).toLocaleDateString("de-DE")}`,
             ]
               .filter(Boolean)
               .join(" · ")}
           </Text>
-          {item.expiresAt !== undefined && (
-            <Text style={[styles.rowExpiry, urgent && styles.rowExpiryUrgent]}>
-              MHD: {formatDate(item.expiresAt)}
-              {left !== null &&
-                (left < 0 ? " (überfällig!)" : ` (in ${left} Tg.)`)}
-            </Text>
-          )}
         </View>
-        <Pressable
-          style={styles.consumeBtn}
-          onPress={() => markConsumed(item)}
-        >
-          <Text style={styles.consumeBtnText}>
-            {showDelete ? "Verbraucht" : "Verbraucht"}
-          </Text>
-        </Pressable>
+        <View style={styles.itemRight}>
+          {showBadge && (
+            <View style={[styles.badge, urgent ? styles.badgeRot : styles.badgeGelb]}>
+              <Text
+                style={[
+                  styles.badgeText,
+                  urgent ? styles.badgeTextRot : styles.badgeTextGelb,
+                ]}
+              >
+                {left < 0 ? "überfällig!" : `in ${left} Tg.`}
+              </Text>
+            </View>
+          )}
+          <Pressable
+            style={styles.consumeBtn}
+            onPress={() => markConsumed(item)}
+          >
+            <Text style={styles.consumeBtnText}>Verbraucht</Text>
+          </Pressable>
+        </View>
       </Pressable>
     );
   };
@@ -187,12 +204,21 @@ const styles = StyleSheet.create({
   topName: { color: "#3d3327", flex: 1 },
   count: { color: "#2f7d4f", fontWeight: "800" },
   empty: { color: "#9a8b72", marginTop: 8, marginBottom: 8 },
-  row: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#ece2cf" },
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8 },
   rowPressed: { backgroundColor: "#f3ead9" },
+  thumb: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#f3e3cb" },
+  thumbFallback: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#f3e3cb", alignItems: "center", justifyContent: "center" },
+  thumbEmoji: { fontSize: 18 },
+  itemInfo: { flex: 1, marginHorizontal: 10 },
+  itemRight: { alignItems: "flex-end", gap: 4 },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  badgeRot: { backgroundColor: "#fbe3d8" },
+  badgeGelb: { backgroundColor: "#f5e8c8" },
+  badgeText: { fontSize: 10.5, fontWeight: "800" },
+  badgeTextRot: { color: "#b3401e" },
+  badgeTextGelb: { color: "#9c7a12" },
   rowTitle: { color: "#3d3327", fontSize: 15, fontWeight: "700" },
   rowSub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
-  rowExpiry: { color: "#9c7a12", fontSize: 12, marginTop: 2, fontWeight: "700" },
-  rowExpiryUrgent: { color: "#b3401e" },
   consumeBtn: { marginLeft: 8, backgroundColor: "#e3efe6", borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12 },
   consumeBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
 });

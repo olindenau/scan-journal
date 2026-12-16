@@ -6,6 +6,7 @@ import {
   Alert,
   Button,
   FlatList,
+  Image,
   Modal,
   Pressable,
   StyleSheet,
@@ -200,6 +201,7 @@ export default function ScannerScreen() {
 
       <FlatList
         style={styles.list}
+        contentContainerStyle={styles.listContent}
         data={scans}
         keyExtractor={(item) => String(item.timestamp)}
         ListEmptyComponent={
@@ -208,6 +210,7 @@ export default function ScannerScreen() {
         renderItem={({ item }) => {
           const left = item.expiresAt ? daysUntil(item.expiresAt) : null;
           const urgent = left !== null && left <= 3;
+          const showBadge = left !== null && left <= 7;
           return (
             <Pressable
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
@@ -234,7 +237,14 @@ export default function ScannerScreen() {
                 ])
               }
             >
-              <View style={{ flex: 1 }}>
+              {item.imageUrl ? (
+                <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
+              ) : (
+                <View style={styles.thumbFallback}>
+                  <Text style={styles.thumbEmoji}>📦</Text>
+                </View>
+              )}
+              <View style={styles.itemInfo}>
                 <Text style={styles.rowTitle} numberOfLines={1}>
                   {item.name ?? `Unbekanntes Produkt #${item.code}`}
                 </Text>
@@ -242,27 +252,30 @@ export default function ScannerScreen() {
                   {[
                     item.brand,
                     item.quantity,
-                    `#${item.code}`,
-                    new Date(item.timestamp).toLocaleDateString("de-DE"),
+                    item.expiresAt !== undefined
+                      ? `MHD ${formatDate(item.expiresAt)}`
+                      : null,
+                    `gescannt ${new Date(item.timestamp).toLocaleDateString("de-DE")}`,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
-                {item.expiresAt !== undefined && (
-                  <Text
-                    style={[styles.rowExpiry, urgent && styles.rowExpiryUrgent]}
-                  >
-                    MHD: {formatDate(item.expiresAt)}
-                    {left !== null &&
-                      (left < 0
-                        ? " (überfällig!)"
-                        : left <= 3
-                          ? ` (in ${left} Tg.)`
-                          : "")}
-                  </Text>
-                )}
               </View>
-              {!item.name && <Text style={styles.renameHint}>Name?</Text>}
+              <View style={styles.itemRight}>
+                {showBadge && (
+                  <View style={[styles.badge, urgent ? styles.badgeRot : styles.badgeGelb]}>
+                    <Text
+                      style={[
+                        styles.badgeText,
+                        urgent ? styles.badgeTextRot : styles.badgeTextGelb,
+                      ]}
+                    >
+                      {left < 0 ? "überfällig!" : `in ${left} Tg.`}
+                    </Text>
+                  </View>
+                )}
+                {!item.name && <Text style={styles.renameHint}>Name?</Text>}
+              </View>
             </Pressable>
           );
         }}
@@ -351,14 +364,24 @@ const styles = StyleSheet.create({
   pendingBtnText: { color: "#2f7d4f", fontSize: 13, fontWeight: "700" },
   pendingBtnPrimaryText: { color: "#fff", fontSize: 13, fontWeight: "700" },
   list: { flex: 1 },
+  listContent: { paddingTop: 8, paddingBottom: 8 },
   empty: { color: "#9a8b72", textAlign: "center", marginTop: 32 },
-  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#ece2cf" },
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginHorizontal: 12, marginVertical: 4 },
   rowPressed: { backgroundColor: "#f3ead9" },
+  thumb: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#f3e3cb" },
+  thumbFallback: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#f3e3cb", alignItems: "center", justifyContent: "center" },
+  thumbEmoji: { fontSize: 18 },
+  itemInfo: { flex: 1, marginHorizontal: 10 },
+  itemRight: { alignItems: "flex-end", gap: 4 },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  badgeRot: { backgroundColor: "#fbe3d8" },
+  badgeGelb: { backgroundColor: "#f5e8c8" },
+  badgeText: { fontSize: 10.5, fontWeight: "800" },
+  badgeTextRot: { color: "#b3401e" },
+  badgeTextGelb: { color: "#9c7a12" },
   rowTitle: { color: "#3d3327", fontSize: 15, fontWeight: "700" },
   rowSub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
-  rowExpiry: { color: "#9c7a12", fontSize: 12, marginTop: 2, fontWeight: "700" },
-  rowExpiryUrgent: { color: "#b3401e" },
-  renameHint: { color: "#2f7d4f", fontSize: 12, fontWeight: "800", marginLeft: 8 },
+  renameHint: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   journalButton: { margin: 12, marginBottom: 4, backgroundColor: "#2f7d4f", borderRadius: 22, paddingVertical: 14, alignItems: "center" },
   journalButtonText: { color: "#fff", fontWeight: "800" },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(61,51,39,0.55)", alignItems: "center", justifyContent: "center", padding: 24 },
