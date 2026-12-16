@@ -105,49 +105,50 @@ export default function RecipeFormScreen() {
           keyboardType="number-pad"
         />
 
-        <Text style={styles.label}>
-          Zutaten — Schlüsselwörter matchen deine Produktnamen, Gramm gelten pro
-          Person
+        <Text style={styles.label}>Zutaten</Text>
+        <Text style={styles.help}>
+          Mengen gelten <Text style={styles.helpBold}>pro Person in Gramm</Text>.
+          Über Schlüsselwörter findet die App die Zutat in deinen gescannten
+          Produkten: Enthält ein Produktname ein Schlüsselwort, passt es.
+          Beispiel: Zutat „Mehl" mit den Schlüsselwörtern „mehl, flour" erkennt
+          „Weizenmehl Type 405".
         </Text>
         {ingredients.map((g, i) => (
           <View key={i} style={styles.ingCard}>
+            <View style={styles.ingRow}>
+              <TextInput
+                style={[styles.input, { flex: 2 }]}
+                value={g.name}
+                onChangeText={(t) => updateIngredient(i, { name: t })}
+                placeholder="Zutat, z. B. Mehl"
+                placeholderTextColor="#9a8b72"
+              />
+              <TextInput
+                style={[styles.input, styles.gramsInput]}
+                value={g.grams}
+                onChangeText={(t) => updateIngredient(i, { grams: t })}
+                placeholder="g/Person"
+                keyboardType="number-pad"
+                placeholderTextColor="#9a8b72"
+              />
+              <Pressable
+                style={styles.removeBtn}
+                onPress={() =>
+                  setIngredients((prev) => prev.filter((_, j) => j !== i))
+                }
+              >
+                <Text style={styles.removeBtnText}>×</Text>
+              </Pressable>
+            </View>
             <TextInput
-              style={[styles.input, { flex: 2 }]}
-              value={g.name}
-              onChangeText={(t) => updateIngredient(i, { name: t })}
-              placeholder="Zutat, z. B. Mehl"
-              placeholderTextColor="#9a8b72"
-            />
-            <TextInput
-              style={[styles.input, styles.gramsInput]}
-              value={g.grams}
-              onChangeText={(t) => updateIngredient(i, { grams: t })}
-              placeholder="g/Person"
-              keyboardType="number-pad"
-              placeholderTextColor="#9a8b72"
-            />
-            <Pressable
-              style={styles.removeBtn}
-              onPress={() =>
-                setIngredients((prev) => prev.filter((_, j) => j !== i))
-              }
-            >
-              <Text style={styles.removeBtnText}>×</Text>
-            </Pressable>
-          </View>
-        ))}
-        {ingredients.map((g, i) =>
-          g.name.trim() ? (
-            <TextInput
-              key={`kw${i}`}
               style={[styles.input, styles.kwInput]}
               value={g.keywords}
               onChangeText={(t) => updateIngredient(i, { keywords: t })}
-              placeholder={`Schlüsselwörter für „${g.name.trim()}" (Komma), z. B. mehl, flour`}
+              placeholder="Schlüsselwörter (Komma), z. B. mehl, flour"
               placeholderTextColor="#9a8b72"
             />
-          ) : null
-        )}
+          </View>
+        ))}
         <Pressable
           style={styles.addBtn}
           onPress={() => setIngredients((prev) => [...prev, { ...emptyDraft }])}
@@ -186,8 +187,11 @@ const styles = StyleSheet.create({
   input: { backgroundColor: "#fffdf8", color: "#3d3327", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
   emojiInput: { width: 56, textAlign: "center", fontSize: 18 },
   gramsInput: { width: 90 },
-  kwInput: { marginTop: 6, fontSize: 12, color: "#9a8b72" },
-  ingCard: { flexDirection: "row", gap: 8, marginBottom: 6 },
+  kwInput: { marginTop: 6, fontSize: 12, color: "#9a8b72", backgroundColor: "#f5f0e6" },
+  help: { color: "#9a8b72", fontSize: 12, lineHeight: 17, marginTop: -2, marginBottom: 10 },
+  helpBold: { fontWeight: "800", color: "#6d5f4b" },
+  ingCard: { backgroundColor: "#fffdf8", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", padding: 8, marginBottom: 8 },
+  ingRow: { flexDirection: "row", gap: 8 },
   removeBtn: { width: 40, alignItems: "center", justifyContent: "center" },
   removeBtnText: { color: "#b3401e", fontSize: 22, fontWeight: "800" },
   addBtn: { backgroundColor: "#e3efe6", borderRadius: 20, paddingVertical: 10, alignItems: "center", marginTop: 8 },
