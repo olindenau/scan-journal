@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatDate, addDays, daysUntil } from "../lib/dates";
+import { badgeInfo } from "../lib/badge";
 import { fetchProductInfo } from "../lib/off";
 import { FALLBACK_DAYS, suggestShelfLifeDays } from "../lib/shelflife";
 import {
@@ -223,8 +224,7 @@ export default function ScannerScreen() {
         }
         renderItem={({ item }) => {
           const left = item.expiresAt ? daysUntil(item.expiresAt) : null;
-          const urgent = left !== null && left <= 3;
-          const showBadge = left !== null && left <= 7;
+          const badge = badgeInfo(left);
           return (
             <Pressable
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
@@ -275,15 +275,28 @@ export default function ScannerScreen() {
                 </Text>
               </View>
               <View style={styles.itemRight}>
-                {showBadge && (
-                  <View style={[styles.badge, urgent ? styles.badgeRot : styles.badgeGelb]}>
+                {badge && (
+                  <View
+                    style={[
+                      styles.badge,
+                      badge.style === "rot"
+                        ? styles.badgeRot
+                        : badge.style === "gelb"
+                          ? styles.badgeGelb
+                          : styles.badgeGruen,
+                    ]}
+                  >
                     <Text
                       style={[
                         styles.badgeText,
-                        urgent ? styles.badgeTextRot : styles.badgeTextGelb,
+                        badge.style === "rot"
+                          ? styles.badgeTextRot
+                          : badge.style === "gelb"
+                            ? styles.badgeTextGelb
+                            : styles.badgeTextGruen,
                       ]}
                     >
-                      {left < 0 ? "überfällig!" : `in ${left} Tg.`}
+                      {badge.text}
                     </Text>
                   </View>
                 )}
@@ -446,9 +459,11 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   badgeRot: { backgroundColor: "#fbe3d8" },
   badgeGelb: { backgroundColor: "#f5e8c8" },
+  badgeGruen: { backgroundColor: "#e3efe6" },
   badgeText: { fontSize: 10.5, fontWeight: "800" },
   badgeTextRot: { color: "#b3401e" },
   badgeTextGelb: { color: "#9c7a12" },
+  badgeTextGruen: { color: "#2f7d4f" },
   rowTitle: { color: "#3d3327", fontSize: 15, fontWeight: "700" },
   rowSub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
   renameHint: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },

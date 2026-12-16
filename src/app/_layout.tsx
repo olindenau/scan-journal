@@ -15,6 +15,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" options={{ title: "Scan-Journal", headerShown: false }} />
         <Stack.Screen name="journal" options={{ title: "Journal & Bestand" }} />
+        <Stack.Screen name="recipes" options={{ title: "Rezepte" }} />
       </Stack>
     </>
   );

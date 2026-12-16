@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -10,13 +11,17 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { badgeInfo } from "../lib/badge";
 import { daysUntil, formatDate } from "../lib/dates";
 import { clearScans, loadScans, updateScan, Scan } from "../lib/storage";
 
 const SOON_DAYS = 7;
 
 export default function JournalScreen() {
+  const router = useRouter();
   const [scans, setScans] = useState<Scan[]>([]);
+  const [sortAsc, setSortAsc] = useState(true);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
 
   const refresh = React.useCallback(() => {
     loadScans().then(setScans);
@@ -50,16 +55,50 @@ export default function JournalScreen() {
     return { open, consumed, soon, topWeek, rate };
   }, [scans]);
 
-  const markConsumed = (scan: Scan) => updateScan(scan.timestamp, { consumedAt: Date.now() }).then(refresh);
+  // Sortierung: nach Tagen bis MHD, Produkte ohne MHD immer hinten
+  const sortedOpen = useMemo(() => {
+    const key = (s: Scan) => (s.expiresAt !== undefined ? daysUntil(s.expiresAt) : null);
+    return [...view.open].sort((a, b) => {
+      const ka = key(a);
+      const kb = key(b);
+      if (ka === null && kb === null) return 0;
+      if (ka === null) return 1;
+      if (kb === null) return -1;
+      return sortAsc ? ka - kb : kb - ka;
+    });
+  }, [view.open, sortAsc]);
+
+  const toggleSelect = (ts: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(ts)) next.delete(ts);
+      else next.add(ts);
+      return next;
+    });
+
+  const markConsumed = (scan: Scan) =>
+    updateScan(scan.timestamp, { consumedAt: Date.now() }).then(() => {
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(scan.timestamp);
+        return next;
+      });
+      refresh();
+    });
 
   const renderOpenItem = (item: Scan) => {
     const left = item.expiresAt ? daysUntil(item.expiresAt) : null;
-    const urgent = left !== null && left <= 3;
-    const showBadge = left !== null && left <= 7;
+    const badge = badgeInfo(left);
+    const isSelected = selected.has(item.timestamp);
     return (
       <Pressable
         key={String(item.timestamp)}
-        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        style={({ pressed }) => [
+          styles.row,
+          isSelected && styles.rowSelected,
+          pressed && styles.rowPressed,
+        ]}
+        onPress={() => toggleSelect(item.timestamp)}
         onLongPress={() =>
           Alert.alert("Scan löschen?", item.name ?? `#${item.code}`, [
             { text: "Abbrechen", style: "cancel" },
@@ -75,6 +114,9 @@ export default function JournalScreen() {
           ])
         }
       >
+        <View style={[styles.selectCircle, isSelected && styles.selectCircleOn]}>
+          {isSelected && <Text style={styles.selectCheck}>✓</Text>}
+        </View>
         {item.imageUrl ? (
           <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
         ) : (
@@ -93,28 +135,43 @@ export default function JournalScreen() {
               item.expiresAt !== undefined
                 ? `MHD ${formatDate(item.expiresAt)}`
                 : null,
-              `gescannt ${new Date(item.timestamp).toLocaleDateString("de-DE")}`,
             ]
               .filter(Boolean)
               .join(" · ")}
           </Text>
         </View>
         <View style={styles.itemRight}>
-          {showBadge && (
-            <View style={[styles.badge, urgent ? styles.badgeRot : styles.badgeGelb]}>
+          {badge && (
+            <View
+              style={[
+                styles.badge,
+                badge.style === "rot"
+                  ? styles.badgeRot
+                  : badge.style === "gelb"
+                    ? styles.badgeGelb
+                    : styles.badgeGruen,
+              ]}
+            >
               <Text
                 style={[
                   styles.badgeText,
-                  urgent ? styles.badgeTextRot : styles.badgeTextGelb,
+                  badge.style === "rot"
+                    ? styles.badgeTextRot
+                    : badge.style === "gelb"
+                      ? styles.badgeTextGelb
+                      : styles.badgeTextGruen,
                 ]}
               >
-                {left < 0 ? "überfällig!" : `in ${left} Tg.`}
+                {badge.text}
               </Text>
             </View>
           )}
           <Pressable
             style={styles.consumeBtn}
-            onPress={() => markConsumed(item)}
+            onPress={(e) => {
+              e.stopPropagation();
+              markConsumed(item);
+            }}
           >
             <Text style={styles.consumeBtnText}>Verbraucht</Text>
           </Pressable>
@@ -145,9 +202,19 @@ export default function JournalScreen() {
         </>
       )}
 
-      <Text style={styles.sectionTitle}>Bestand ({view.open.length})</Text>
+      <View style={styles.sectionRow}>
+        <Text style={styles.sectionTitle}>Bestand ({view.open.length})</Text>
+        <Pressable
+          style={styles.sortBtn}
+          onPress={() => setSortAsc((v) => !v)}
+        >
+          <Text style={styles.sortBtnText}>
+            MHD {sortAsc ? "↑ aufsteigend" : "↓ absteigend"}
+          </Text>
+        </Pressable>
+      </View>
       <FlatList
-        data={view.open}
+        data={sortedOpen}
         keyExtractor={(item) => String(item.timestamp)}
         ListEmptyComponent={
           <Text style={styles.empty}>
@@ -156,6 +223,30 @@ export default function JournalScreen() {
         }
         renderItem={({ item }) => renderOpenItem(item)}
       />
+
+      {selected.size > 0 && (
+        <View style={styles.cookBar}>
+          <Pressable
+            style={styles.cookClear}
+            onPress={() => setSelected(new Set())}
+          >
+            <Text style={styles.cookClearText}>× Abwählen</Text>
+          </Pressable>
+          <Pressable
+            style={styles.cookBtn}
+            onPress={() =>
+              router.push({
+                pathname: "/recipes",
+                params: { ids: [...selected].join(",") },
+              })
+            }
+          >
+            <Text style={styles.cookBtnText}>
+              🍳 Rezepte finden ({selected.size})
+            </Text>
+          </Pressable>
+        </View>
+      )}
 
       <Text style={styles.sectionTitle}>Top 5 – letzte 7 Tage</Text>
       {view.topWeek.length === 0 ? (
@@ -183,6 +274,7 @@ export default function JournalScreen() {
               style: "destructive",
               onPress: async () => {
                 await clearScans();
+                setSelected(new Set());
                 refresh();
               },
             },
@@ -199,26 +291,40 @@ const styles = StyleSheet.create({
   statsLabel: { color: "#9a8b72", fontSize: 13 },
   statsValue: { color: "#2f7d4f", fontSize: 17, fontWeight: "800", marginTop: 4 },
   sectionTitle: { color: "#3d3327", fontWeight: "800", fontSize: 16, marginTop: 16, marginBottom: 4 },
+  sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  sortBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, marginTop: 14 },
+  sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   topRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
   rank: { color: "#9a8b72", width: 28 },
   topName: { color: "#3d3327", flex: 1 },
   count: { color: "#2f7d4f", fontWeight: "800" },
   empty: { color: "#9a8b72", marginTop: 8, marginBottom: 8 },
-  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8 },
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8 },
+  rowSelected: { borderColor: "#2f7d4f", borderWidth: 2, backgroundColor: "#eef7f0" },
   rowPressed: { backgroundColor: "#f3ead9" },
+  selectCircle: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: "#d9c9a8", marginRight: 8, alignItems: "center", justifyContent: "center" },
+  selectCircleOn: { backgroundColor: "#2f7d4f", borderColor: "#2f7d4f" },
+  selectCheck: { color: "#fff", fontSize: 13, fontWeight: "900" },
   thumb: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#f3e3cb" },
   thumbFallback: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#f3e3cb", alignItems: "center", justifyContent: "center" },
   thumbEmoji: { fontSize: 18 },
   itemInfo: { flex: 1, marginHorizontal: 10 },
   itemRight: { alignItems: "flex-end", gap: 4 },
+  rowTitle: { color: "#3d3327", fontSize: 15, fontWeight: "700" },
+  rowSub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   badgeRot: { backgroundColor: "#fbe3d8" },
   badgeGelb: { backgroundColor: "#f5e8c8" },
+  badgeGruen: { backgroundColor: "#e3efe6" },
   badgeText: { fontSize: 10.5, fontWeight: "800" },
   badgeTextRot: { color: "#b3401e" },
   badgeTextGelb: { color: "#9c7a12" },
-  rowTitle: { color: "#3d3327", fontSize: 15, fontWeight: "700" },
-  rowSub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
-  consumeBtn: { marginLeft: 8, backgroundColor: "#e3efe6", borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12 },
-  consumeBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
+  badgeTextGruen: { color: "#2f7d4f" },
+  consumeBtn: { backgroundColor: "#e3efe6", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 10 },
+  consumeBtnText: { color: "#2f7d4f", fontSize: 11, fontWeight: "800" },
+  cookBar: { flexDirection: "row", gap: 8, paddingVertical: 8 },
+  cookBtn: { flex: 1, backgroundColor: "#2f7d4f", borderRadius: 20, paddingVertical: 12, alignItems: "center" },
+  cookBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },
+  cookClear: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 20, paddingHorizontal: 12, justifyContent: "center" },
+  cookClearText: { color: "#9a8b72", fontWeight: "700" },
 });
