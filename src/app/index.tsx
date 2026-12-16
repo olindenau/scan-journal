@@ -40,6 +40,9 @@ export default function ScannerScreen() {
   const lastScan = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const loaded = useRef(false);
   // Modal-Zustand: welcher Scan wird gerade bearbeitet, was steht in den Feldern
+  // Scan-Gate: nach jedem erkannten Code pausiert die Kamera,
+  // der "Scannen"-Button aktiviert sie wieder (Schutz vor Doppelscans)
+  const [paused, setPaused] = useState(false);
   const [editing, setEditing] = useState<Scan | null>(null);
   const [editName, setEditName] = useState("");
   const [editDate, setEditDate] = useState(new Date());
@@ -82,6 +85,7 @@ export default function ScannerScreen() {
         return; // gleicher Code kurz hintereinander → ignorieren
       }
       lastScan.current = { code, at: now };
+      setPaused(true);
 
       // Rezept-QR? Dann importieren statt als Produkt speichern.
       if (code.startsWith(RECIPE_QR_PREFIX)) {
@@ -165,7 +169,9 @@ export default function ScannerScreen() {
         barcodeScannerSettings={{
           barcodeTypes: ["ean13", "ean8", "code128", "code39", "upc_a", "upc_e", "qr"],
         }}
-        onBarcodeScanned={({ data }) => handleScan(data)}
+        onBarcodeScanned={
+          paused ? undefined : ({ data }) => handleScan(data)
+        }
       >
         <View style={styles.camFrame} />
         <View style={styles.overlay}>
@@ -178,6 +184,18 @@ export default function ScannerScreen() {
           {status ?? "Bereit zum Scannen"}
         </Text>
       </View>
+
+      {paused && (
+        <Pressable
+          style={styles.resumeBtn}
+          onPress={() => {
+            setPaused(false);
+            setStatus(null);
+          }}
+        >
+          <Text style={styles.resumeBtnText}>📷 Scannen</Text>
+        </Pressable>
+      )}
 
       {pending && (
         <View style={styles.pendingBar}>
@@ -442,6 +460,8 @@ const styles = StyleSheet.create({
   overlayText: { color: "#fff", backgroundColor: "rgba(61,51,39,0.7)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
   statusRow: { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#ece2cf", borderStyle: "dashed" },
   statusText: { color: "#2f7d4f", fontSize: 13 },
+  resumeBtn: { marginHorizontal: 12, marginTop: 10, backgroundColor: "#2f7d4f", borderRadius: 22, paddingVertical: 13, alignItems: "center" },
+  resumeBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
   pendingBar: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: "#f0e6d2", borderBottomWidth: 1, borderBottomColor: "#d9c9a8", borderStyle: "dashed" },
   pendingText: { color: "#b35c2e", fontSize: 12, fontWeight: "700" },
   pendingButtons: { flexDirection: "row", gap: 8, marginTop: 8 },
