@@ -1,7 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Platform } from "react-native";
-import { useRouter } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -35,7 +34,6 @@ import {
 const SCAN_COOLDOWN_MS = 3000;
 
 export default function ScannerScreen() {
-  const router = useRouter();
   const [permission, requestPermission] = useCameraPermissions();
   const [scans, setScans] = useState<Scan[]>([]);
   const [status, setStatus] = useState<string | null>(null);
@@ -319,10 +317,6 @@ export default function ScannerScreen() {
         }}
       />
 
-      <Pressable style={styles.journalButton} onPress={() => router.push("/journal")}>
-        <Text style={styles.journalButtonText}>Journal & Bestand öffnen</Text>
-      </Pressable>
-
       {/* Bearbeiten-Modal: tippen auf eine Zeile öffnet es */}
       <Modal
         visible={editing !== null}
@@ -479,8 +473,6 @@ const styles = StyleSheet.create({
   rowTitle: { color: "#3d3327", fontSize: 15, fontWeight: "700" },
   rowSub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
   renameHint: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
-  journalButton: { marginHorizontal: 12, marginBottom: 8, marginTop: 4, backgroundColor: "#2f7d4f", borderRadius: 22, paddingVertical: 14, alignItems: "center" },
-  journalButtonText: { color: "#fff", fontWeight: "800" },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(61,51,39,0.55)", alignItems: "center", justifyContent: "center", padding: 24 },
   modalCard: { width: "100%", maxWidth: 400, backgroundColor: "#fffdf8", borderRadius: 20, padding: 20 },
   modalTitle: { color: "#3d3327", fontSize: 17, fontWeight: "800" },

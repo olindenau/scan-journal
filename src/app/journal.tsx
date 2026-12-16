@@ -38,21 +38,9 @@ export default function JournalScreen() {
     const soon = open
       .filter((s) => s.expiresAt !== undefined && daysUntil(s.expiresAt) <= SOON_DAYS)
       .sort((a, b) => (a.expiresAt ?? 0) - (b.expiresAt ?? 0));
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const counts = new Map<string, { name: string; count: number }>();
-    for (const s of scans) {
-      if (s.timestamp < weekAgo) continue;
-      const label = s.name ?? `#${s.code}`;
-      const entry = counts.get(s.code) ?? { name: label, count: 0 };
-      entry.count += 1;
-      counts.set(s.code, entry);
-    }
-    const topWeek = [...counts.values()]
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
     const recognized = scans.filter((s) => s.name).length;
     const rate = scans.length > 0 ? Math.round((recognized / scans.length) * 100) : null;
-    return { open, consumed, soon, topWeek, rate };
+    return { open, consumed, soon, rate };
   }, [scans]);
 
   // Sortierung: nach Tagen bis MHD, Produkte ohne MHD immer hinten
@@ -248,21 +236,6 @@ export default function JournalScreen() {
         </View>
       )}
 
-      <Text style={styles.sectionTitle}>Top 5 – letzte 7 Tage</Text>
-      {view.topWeek.length === 0 ? (
-        <Text style={styles.empty}>Diese Woche noch keine Scans.</Text>
-      ) : (
-        view.topWeek.map((t, i) => (
-          <View key={t.name} style={styles.topRow}>
-            <Text style={styles.rank}>{i + 1}.</Text>
-            <Text style={styles.topName} numberOfLines={1}>
-              {t.name}
-            </Text>
-            <Text style={styles.count}>{t.count}×</Text>
-          </View>
-        ))
-      )}
-
       <Button
         title="Journal löschen"
         color="#b35c2e"
@@ -294,10 +267,6 @@ const styles = StyleSheet.create({
   sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sortBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, marginTop: 14 },
   sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
-  topRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
-  rank: { color: "#9a8b72", width: 28 },
-  topName: { color: "#3d3327", flex: 1 },
-  count: { color: "#2f7d4f", fontWeight: "800" },
   empty: { color: "#9a8b72", marginTop: 8, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8 },
   rowSelected: { borderColor: "#2f7d4f", borderWidth: 2, backgroundColor: "#eef7f0" },
