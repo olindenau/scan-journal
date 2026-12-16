@@ -157,7 +157,7 @@ export default function JournalScreen() {
 
       <Button
         title="Journal löschen"
-        color="#c0392b"
+        color="#b35c2e"
         onPress={() =>
           Alert.alert("Journal löschen?", "Alle Scans werden entfernt.", [
             { text: "Abbrechen", style: "cancel" },
@@ -177,22 +177,22 @@ export default function JournalScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#101014", paddingHorizontal: 16 },
-  statsCard: { backgroundColor: "#1c1c22", borderRadius: 12, padding: 14, marginTop: 8 },
-  statsLabel: { color: "#8a8a92", fontSize: 13 },
-  statsValue: { color: "#9fe8a9", fontSize: 17, fontWeight: "700", marginTop: 4 },
-  sectionTitle: { color: "#fff", fontWeight: "700", fontSize: 16, marginTop: 16, marginBottom: 4 },
+  container: { flex: 1, backgroundColor: "#faf5ec", paddingHorizontal: 16 },
+  statsCard: { backgroundColor: "#fffdf8", borderRadius: 16, padding: 14, marginTop: 8, borderWidth: 1, borderColor: "#ece2cf" },
+  statsLabel: { color: "#9a8b72", fontSize: 13 },
+  statsValue: { color: "#2f7d4f", fontSize: 17, fontWeight: "800", marginTop: 4 },
+  sectionTitle: { color: "#3d3327", fontWeight: "800", fontSize: 16, marginTop: 16, marginBottom: 4 },
   topRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
-  rank: { color: "#8a8a92", width: 28 },
-  topName: { color: "#f0f0f2", flex: 1 },
-  count: { color: "#9fe8a9", fontWeight: "700" },
-  empty: { color: "#777", marginTop: 8, marginBottom: 8 },
-  row: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#222228" },
-  rowPressed: { backgroundColor: "#1c1c22" },
-  rowTitle: { color: "#f0f0f2", fontSize: 15, fontWeight: "600" },
-  rowSub: { color: "#8a8a92", fontSize: 12, marginTop: 2 },
-  rowExpiry: { color: "#e0c36a", fontSize: 12, marginTop: 2, fontWeight: "600" },
-  rowExpiryUrgent: { color: "#ff6b6b" },
-  consumeBtn: { marginLeft: 8, backgroundColor: "#22402e", borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 },
-  consumeBtnText: { color: "#9fe8a9", fontSize: 12, fontWeight: "700" },
+  rank: { color: "#9a8b72", width: 28 },
+  topName: { color: "#3d3327", flex: 1 },
+  count: { color: "#2f7d4f", fontWeight: "800" },
+  empty: { color: "#9a8b72", marginTop: 8, marginBottom: 8 },
+  row: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#ece2cf" },
+  rowPressed: { backgroundColor: "#f3ead9" },
+  rowTitle: { color: "#3d3327", fontSize: 15, fontWeight: "700" },
+  rowSub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
+  rowExpiry: { color: "#9c7a12", fontSize: 12, marginTop: 2, fontWeight: "700" },
+  rowExpiryUrgent: { color: "#b3401e" },
+  consumeBtn: { marginLeft: 8, backgroundColor: "#e3efe6", borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12 },
+  consumeBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
 });

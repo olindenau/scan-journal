@@ -172,13 +172,17 @@ export default function ScannerScreen() {
               style={[styles.pendingBtn, selectedDays !== null && styles.pendingBtnActive]}
               onPress={() => setSelectedDays((d) => (d ?? 0) + 30)}
             >
-              <Text style={styles.pendingBtnText}>+1 M</Text>
+              <Text style={selectedDays !== null ? styles.pendingBtnPrimaryText : styles.pendingBtnText}>
+                +1 M
+              </Text>
             </Pressable>
             <Pressable
-              style={styles.pendingBtn}
+              style={[styles.pendingBtn, selectedDays === pending.suggestedDays && styles.pendingBtnActive]}
               onPress={() => setSelectedDays(pending.suggestedDays)}
             >
-              <Text style={styles.pendingBtnText}>+{pending.suggestedDays} T</Text>
+              <Text style={selectedDays === pending.suggestedDays ? styles.pendingBtnPrimaryText : styles.pendingBtnText}>
+                +{pending.suggestedDays} T
+              </Text>
             </Pressable>
             <Pressable
               style={[styles.pendingBtn, styles.pendingBtnPrimary, selectedDays === null && styles.pendingBtnDisabled]}
@@ -286,14 +290,14 @@ export default function ScannerScreen() {
               value={editName}
               onChangeText={setEditName}
               placeholder="Produktname, z. B. Hafermilch Barista"
-              placeholderTextColor="#666"
+              placeholderTextColor="#9a8b72"
             />
             <TextInput
               style={styles.modalInput}
               value={editExpiry}
               onChangeText={setEditExpiry}
               placeholder="MHD als JJJJ-MM-TT, z. B. 2026-02-14"
-              placeholderTextColor="#666"
+              placeholderTextColor="#9a8b72"
             />
             <View style={styles.modalButtons}>
               <Pressable style={styles.modalBtn} onPress={() => setEditing(null)}>
@@ -329,42 +333,42 @@ export default function ScannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#101014" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "#101014", gap: 16 },
-  hint: { color: "#d0d0d6", textAlign: "center", fontSize: 15 },
+  container: { flex: 1, backgroundColor: "#faf5ec" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "#faf5ec", gap: 16 },
+  hint: { color: "#3d3327", textAlign: "center", fontSize: 15 },
   camera: { flex: 2 },
   overlay: { flex: 1, alignItems: "center", justifyContent: "flex-end", padding: 24 },
-  overlayText: { color: "#fff", backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  statusRow: { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2a2a30" },
-  statusText: { color: "#9fe8a9", fontSize: 13 },
-  pendingBar: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: "#16233a", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2a2a30" },
-  pendingText: { color: "#cfe3ff", fontSize: 12, fontWeight: "600" },
+  overlayText: { color: "#fff", backgroundColor: "rgba(61,51,39,0.7)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
+  statusRow: { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#ece2cf", borderStyle: "dashed" },
+  statusText: { color: "#2f7d4f", fontSize: 13 },
+  pendingBar: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: "#f0e6d2", borderBottomWidth: 1, borderBottomColor: "#d9c9a8", borderStyle: "dashed" },
+  pendingText: { color: "#b35c2e", fontSize: 12, fontWeight: "700" },
   pendingButtons: { flexDirection: "row", gap: 8, marginTop: 8 },
-  pendingBtn: { backgroundColor: "#24334f", borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 },
-  pendingBtnActive: { backgroundColor: "#2c4a7c" },
-  pendingBtnPrimary: { backgroundColor: "#3b82f6" },
+  pendingBtn: { backgroundColor: "#fff", borderRadius: 20, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1.5, borderColor: "#d5e6d9" },
+  pendingBtnActive: { backgroundColor: "#2f7d4f", borderColor: "#2f7d4f" },
+  pendingBtnPrimary: { backgroundColor: "#b35c2e", borderColor: "#b35c2e" },
   pendingBtnDisabled: { opacity: 0.4 },
-  pendingBtnText: { color: "#cfe3ff", fontSize: 13, fontWeight: "600" },
+  pendingBtnText: { color: "#2f7d4f", fontSize: 13, fontWeight: "700" },
   pendingBtnPrimaryText: { color: "#fff", fontSize: 13, fontWeight: "700" },
   list: { flex: 1 },
-  empty: { color: "#777", textAlign: "center", marginTop: 32 },
-  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#222228" },
-  rowPressed: { backgroundColor: "#1c1c22" },
-  rowTitle: { color: "#f0f0f2", fontSize: 15, fontWeight: "600" },
-  rowSub: { color: "#8a8a92", fontSize: 12, marginTop: 2 },
-  rowExpiry: { color: "#e0c36a", fontSize: 12, marginTop: 2, fontWeight: "600" },
-  rowExpiryUrgent: { color: "#ff6b6b" },
-  renameHint: { color: "#3b82f6", fontSize: 12, fontWeight: "700", marginLeft: 8 },
-  journalButton: { margin: 12, marginBottom: 4, backgroundColor: "#3b82f6", borderRadius: 10, paddingVertical: 14, alignItems: "center" },
-  journalButtonText: { color: "#fff", fontWeight: "700" },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center", padding: 24 },
-  modalCard: { width: "100%", maxWidth: 400, backgroundColor: "#1c1c22", borderRadius: 14, padding: 20 },
-  modalTitle: { color: "#f0f0f2", fontSize: 17, fontWeight: "700" },
-  modalSub: { color: "#8a8a92", fontSize: 12, marginTop: 4 },
-  modalInput: { backgroundColor: "#101014", color: "#f0f0f2", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginTop: 12, fontSize: 15 },
+  empty: { color: "#9a8b72", textAlign: "center", marginTop: 32 },
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#ece2cf" },
+  rowPressed: { backgroundColor: "#f3ead9" },
+  rowTitle: { color: "#3d3327", fontSize: 15, fontWeight: "700" },
+  rowSub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
+  rowExpiry: { color: "#9c7a12", fontSize: 12, marginTop: 2, fontWeight: "700" },
+  rowExpiryUrgent: { color: "#b3401e" },
+  renameHint: { color: "#2f7d4f", fontSize: 12, fontWeight: "800", marginLeft: 8 },
+  journalButton: { margin: 12, marginBottom: 4, backgroundColor: "#2f7d4f", borderRadius: 22, paddingVertical: 14, alignItems: "center" },
+  journalButtonText: { color: "#fff", fontWeight: "800" },
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(61,51,39,0.55)", alignItems: "center", justifyContent: "center", padding: 24 },
+  modalCard: { width: "100%", maxWidth: 400, backgroundColor: "#fffdf8", borderRadius: 20, padding: 20 },
+  modalTitle: { color: "#3d3327", fontSize: 17, fontWeight: "800" },
+  modalSub: { color: "#9a8b72", fontSize: 12, marginTop: 4 },
+  modalInput: { backgroundColor: "#f5f0e6", color: "#3d3327", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginTop: 12, fontSize: 15 },
   modalButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 10, marginTop: 16 },
-  modalBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
-  modalBtnPrimary: { backgroundColor: "#3b82f6" },
-  modalBtnText: { color: "#8a8a92", fontWeight: "600" },
-  modalBtnPrimaryText: { color: "#fff", fontWeight: "700" },
+  modalBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20 },
+  modalBtnPrimary: { backgroundColor: "#b35c2e" },
+  modalBtnText: { color: "#9a8b72", fontWeight: "700" },
+  modalBtnPrimaryText: { color: "#fff", fontWeight: "800" },
 });
