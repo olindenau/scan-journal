@@ -1,5 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import { Platform } from "react-native";
 import { useRouter } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
 import {
@@ -43,6 +44,7 @@ export default function ScannerScreen() {
   const [editName, setEditName] = useState("");
   const [editDate, setEditDate] = useState(new Date());
   const [editHasDate, setEditHasDate] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
   // MHD-Quick-Bar: der zuletzt gescannte Eintrag wartet auf ein Datum.
   // Auswahl first, Schreiben nur auf Speichern — so kann man +1 M mehrfach drücken.
   const [pending, setPending] = useState<(Scan & { suggestedDays: number }) | null>(null);
@@ -323,25 +325,60 @@ export default function ScannerScreen() {
               style={styles.pickerScroll}
               nestedScrollEnabled
             >
-              {editHasDate ? (
-                <>
-                  <DateTimePicker
-                    value={editDate}
-                    mode="date"
-                    display="spinner"
-                    onChange={(_, d) => d && setEditDate(d)}
-                  />
-                  <Pressable onPress={() => setEditHasDate(false)}>
-                    <Text style={styles.removeDateText}>MHD entfernen</Text>
+              {Platform.OS === "ios" ? (
+                editHasDate ? (
+                  <>
+                    <DateTimePicker
+                      value={editDate}
+                      mode="date"
+                      display="spinner"
+                      onChange={(_, d) => d && setEditDate(d)}
+                    />
+                    <Pressable onPress={() => setEditHasDate(false)}>
+                      <Text style={styles.removeDateText}>MHD entfernen</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <Pressable
+                    style={styles.setDateBtn}
+                    onPress={() => setEditHasDate(true)}
+                  >
+                    <Text style={styles.setDateBtnText}>MHD setzen</Text>
                   </Pressable>
-                </>
+                )
               ) : (
-                <Pressable
-                  style={styles.setDateBtn}
-                  onPress={() => setEditHasDate(true)}
-                >
-                  <Text style={styles.setDateBtnText}>MHD setzen</Text>
-                </Pressable>
+                // Android: Dialog öffnet sich beim Rendern, meldet via onChange, wird dann entladen
+                <>
+                  {showPicker && (
+                    <DateTimePicker
+                      value={editDate}
+                      mode="date"
+                      display="default"
+                      onChange={(_, d) => {
+                        setShowPicker(false);
+                        if (d) {
+                          setEditDate(d);
+                          setEditHasDate(true);
+                        }
+                      }}
+                    />
+                  )}
+                  {!showPicker && (
+                    <Pressable
+                      style={styles.setDateBtn}
+                      onPress={() => setShowPicker(true)}
+                    >
+                      <Text style={styles.setDateBtnText}>
+                        {editHasDate ? "MHD ändern" : "MHD setzen"}
+                      </Text>
+                    </Pressable>
+                  )}
+                  {editHasDate && !showPicker && (
+                    <Pressable onPress={() => setEditHasDate(false)}>
+                      <Text style={styles.removeDateText}>MHD entfernen</Text>
+                    </Pressable>
+                  )}
+                </>
               )}
             </ScrollView>
             <View style={styles.modalButtons}>
