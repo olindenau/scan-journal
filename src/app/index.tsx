@@ -136,6 +136,14 @@ export default function ScannerScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right", "bottom"]}>
+      {/* Eigene Kopfzeile wie im Design: Titel + grünes Vorrat-Badge */}
+      <View style={styles.appHeader}>
+        <Text style={styles.headerTitle}>Scan-Journal</Text>
+        <View style={styles.headerPill}>
+          <Text style={styles.headerPillText}>Vorrat</Text>
+        </View>
+      </View>
+
       <CameraView
         style={styles.camera}
         barcodeScannerSettings={{
@@ -143,6 +151,7 @@ export default function ScannerScreen() {
         }}
         onBarcodeScanned={({ data }) => handleScan(data)}
       >
+        <View style={styles.camFrame} />
         <View style={styles.overlay}>
           <Text style={styles.overlayText}>Barcode ins Rechteck halten</Text>
         </View>
@@ -160,7 +169,7 @@ export default function ScannerScreen() {
             MHD {pending.name ? `– ${pending.name}` : ""}:{" "}
             {selectedDays === null
               ? "nichts gewählt"
-              : `${formatDate(addDays(selectedDays))} (+${Math.round(selectedDays / 30)} Monate)`}
+              : `${formatDate(addDays(selectedDays))} (+${pending.suggestedDays >= 60 && selectedDays >= 60 ? Math.round(selectedDays / 30) + " Monate" : selectedDays + " Tage"})`}
           </Text>
           <View style={styles.pendingButtons}>
             <Pressable
@@ -174,7 +183,7 @@ export default function ScannerScreen() {
               onPress={() => setSelectedDays((d) => (d ?? 0) + 30)}
             >
               <Text style={selectedDays !== null ? styles.pendingBtnPrimaryText : styles.pendingBtnText}>
-                +1 M
+                {selectedDays !== null ? `+1 M · ${Math.round(selectedDays / 30)} M` : "+1 M"}
               </Text>
             </Pressable>
             <Pressable
@@ -186,11 +195,11 @@ export default function ScannerScreen() {
               </Text>
             </Pressable>
             <Pressable
-              style={[styles.pendingBtn, styles.pendingBtnPrimary, selectedDays === null && styles.pendingBtnDisabled]}
+              style={[styles.pendingBtn, styles.pendingBtnSpeichern, selectedDays === null && styles.pendingBtnDisabled]}
               disabled={selectedDays === null}
               onPress={() => setExpiry(pending.timestamp, selectedDays)}
             >
-              <Text style={styles.pendingBtnPrimaryText}>Speichern</Text>
+              <Text style={styles.pendingBtnSpeichernText}>Speichern</Text>
             </Pressable>
             <Pressable style={styles.pendingBtn} onPress={() => setPending(null)}>
               <Text style={styles.pendingBtnText}>Später</Text>
@@ -347,10 +356,15 @@ export default function ScannerScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#faf5ec" },
+  appHeader: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },
+  headerTitle: { color: "#3d3327", fontSize: 21, fontWeight: "800" },
+  headerPill: { backgroundColor: "#2f7d4f", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 10 },
+  headerPillText: { color: "#fff", fontSize: 11, fontWeight: "800" },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "#faf5ec", gap: 16 },
   hint: { color: "#3d3327", textAlign: "center", fontSize: 15 },
   camera: { height: 260 },
-  overlay: { flex: 1, alignItems: "center", justifyContent: "flex-end", padding: 24 },
+  camFrame: { position: "absolute", top: 26, left: 58, right: 58, bottom: 52, borderWidth: 2, borderColor: "rgba(255,255,255,0.85)", borderRadius: 12 },
+  overlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "flex-end", padding: 24 },
   overlayText: { color: "#fff", backgroundColor: "rgba(61,51,39,0.7)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
   statusRow: { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#ece2cf", borderStyle: "dashed" },
   statusText: { color: "#2f7d4f", fontSize: 13 },
@@ -359,10 +373,11 @@ const styles = StyleSheet.create({
   pendingButtons: { flexDirection: "row", gap: 8, marginTop: 8 },
   pendingBtn: { backgroundColor: "#fff", borderRadius: 20, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1.5, borderColor: "#d5e6d9" },
   pendingBtnActive: { backgroundColor: "#2f7d4f", borderColor: "#2f7d4f" },
-  pendingBtnPrimary: { backgroundColor: "#b35c2e", borderColor: "#b35c2e" },
+  pendingBtnSpeichern: { backgroundColor: "#b35c2e", borderColor: "#b35c2e" },
   pendingBtnDisabled: { opacity: 0.4 },
   pendingBtnText: { color: "#2f7d4f", fontSize: 13, fontWeight: "700" },
   pendingBtnPrimaryText: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  pendingBtnSpeichernText: { color: "#fff", fontSize: 13, fontWeight: "800" },
   list: { flex: 1 },
   listContent: { paddingTop: 8, paddingBottom: 8 },
   empty: { color: "#9a8b72", textAlign: "center", marginTop: 32 },

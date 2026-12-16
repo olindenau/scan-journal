@@ -13,7 +13,7 @@ export default function RootLayout() {
           headerShadowVisible: false,
         }}
       >
-        <Stack.Screen name="index" options={{ title: "Scan-Journal" }} />
+        <Stack.Screen name="index" options={{ title: "Scan-Journal", headerShown: false }} />
         <Stack.Screen name="journal" options={{ title: "Journal & Bestand" }} />
       </Stack>
     </>
