@@ -2,8 +2,8 @@ import React, { useCallback, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
-import { daysUntil } from "../lib/dates";
-import { loadScans, Scan } from "../lib/storage";
+import { daysUntil } from "../../lib/dates";
+import { loadScans, Scan } from "../../lib/storage";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 

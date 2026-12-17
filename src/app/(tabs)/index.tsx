@@ -17,11 +17,11 @@ import {
   ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { formatDate, addDays, daysUntil } from "../lib/dates";
-import { badgeInfo } from "../lib/badge";
-import { fetchProductInfo } from "../lib/off";
-import { RECIPE_QR_PREFIX, importRecipePayload } from "../lib/recipeShare";
-import { FALLBACK_DAYS, suggestShelfLifeDays } from "../lib/shelflife";
+import { formatDate, addDays, daysUntil } from "../../lib/dates";
+import { badgeInfo } from "../../lib/badge";
+import { fetchProductInfo } from "../../lib/off";
+import { RECIPE_QR_PREFIX, importRecipePayload } from "../../lib/recipeShare";
+import { FALLBACK_DAYS, suggestShelfLifeDays } from "../../lib/shelflife";
 import {
   appendScan,
   loadScans,
@@ -29,7 +29,7 @@ import {
   removeScan,
   updateScan,
   Scan,
-} from "../lib/storage";
+} from "../../lib/storage";
 
 const SCAN_COOLDOWN_MS = 3000;
 

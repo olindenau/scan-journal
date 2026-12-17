@@ -11,9 +11,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { badgeInfo } from "../lib/badge";
-import { daysUntil, formatDate } from "../lib/dates";
-import { clearScans, loadScans, updateScan, Scan } from "../lib/storage";
+import { badgeInfo } from "../../lib/badge";
+import { daysUntil, formatDate } from "../../lib/dates";
+import { clearScans, loadScans, updateScan, Scan } from "../../lib/storage";
 
 const SOON_DAYS = 7;
 
@@ -94,7 +94,7 @@ export default function JournalScreen() {
               text: "Löschen",
               style: "destructive",
               onPress: async () => {
-                const { removeScan } = await import("../lib/storage");
+                const { removeScan } = await import("../../lib/storage");
                 await removeScan(item.timestamp);
                 refresh();
               },

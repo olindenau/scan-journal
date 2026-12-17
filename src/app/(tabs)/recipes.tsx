@@ -10,14 +10,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Recipe } from "../data/recipes";
-import { checkIngredients, findRecipes, RecipeMatch } from "../lib/cook";
+import { Recipe } from "../../data/recipes";
+import { checkIngredients, findRecipes, RecipeMatch } from "../../lib/cook";
 import {
   deleteUserRecipe,
   loadLibrary,
   loadUserRecipes,
-} from "../lib/userRecipes";
-import { loadScans, Scan } from "../lib/storage";
+} from "../../lib/userRecipes";
+import { loadScans, Scan } from "../../lib/storage";
 
 export default function RecipesScreen() {
   const router = useRouter();
