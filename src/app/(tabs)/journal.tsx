@@ -13,6 +13,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { badgeInfo } from "../../lib/badge";
 import { daysUntil, formatDate } from "../../lib/dates";
+import {
+  deleteStoredImage,
+  requestAndPickImage,
+  storeImageCopy,
+} from "../../lib/images";
 import { clearScans, loadScans, updateScan, Scan } from "../../lib/storage";
 
 const SOON_DAYS = 7;
@@ -74,6 +79,46 @@ export default function JournalScreen() {
       refresh();
     });
 
+  // Eigenes Produktbild setzen — direkt aus der Bestandsliste heraus.
+  const setProductImage = async (item: Scan, useCamera: boolean) => {
+    const uri = await requestAndPickImage(useCamera);
+    if (!uri) return;
+    try {
+      const dest = await storeImageCopy(
+        uri,
+        `product-${item.timestamp}`,
+        item.imageUrl
+      );
+      await updateScan(item.timestamp, { imageUrl: dest });
+      refresh();
+    } catch {
+      Alert.alert("Fehler", "Das Bild konnte nicht gespeichert werden.");
+    }
+  };
+
+  const removeProductImage = async (item: Scan) => {
+    await deleteStoredImage(item.imageUrl);
+    await updateScan(item.timestamp, { imageUrl: undefined });
+    refresh();
+  };
+
+  const changeProductImage = (item: Scan) => {
+    Alert.alert("Produktbild ändern", item.name ?? `#${item.code}`, [
+      { text: "📷 Kamera", onPress: () => setProductImage(item, true) },
+      { text: "🖼 Galerie", onPress: () => setProductImage(item, false) },
+      ...(item.imageUrl
+        ? [
+            {
+              text: "Bild entfernen",
+              style: "destructive" as const,
+              onPress: () => removeProductImage(item),
+            },
+          ]
+        : []),
+      { text: "Abbrechen", style: "cancel" as const },
+    ]);
+  };
+
   const renderOpenItem = (item: Scan) => {
     const left = item.expiresAt ? daysUntil(item.expiresAt) : null;
     const badge = badgeInfo(left);
@@ -106,11 +151,15 @@ export default function JournalScreen() {
           {isSelected && <Text style={styles.selectCheck}>✓</Text>}
         </View>
         {item.imageUrl ? (
-          <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
+          <Pressable onPress={() => changeProductImage(item)}>
+            <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
+          </Pressable>
         ) : (
-          <View style={styles.thumbFallback}>
-            <Text style={styles.thumbEmoji}>📦</Text>
-          </View>
+          <Pressable onPress={() => changeProductImage(item)}>
+            <View style={styles.thumbFallback}>
+              <Text style={styles.thumbEmoji}>📦</Text>
+            </View>
+          </Pressable>
         )}
         <View style={styles.itemInfo}>
           <Text style={styles.rowTitle} numberOfLines={1}>

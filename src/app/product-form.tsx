@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
   Alert,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +13,11 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  deleteStoredImage,
+  requestAndPickImage,
+  storeImageCopy,
+} from "../lib/images";
 import { appendScan } from "../lib/storage";
 
 /** Produkt ohne Barcode manuell anlegen (z. B. lose Ware, Eigenkreationen). */
@@ -23,6 +29,18 @@ export default function ProductFormScreen() {
   const [date, setDate] = useState(new Date());
   const [hasDate, setHasDate] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+
+  const chooseImage = async (useCamera: boolean) => {
+    const uri = await requestAndPickImage(useCamera);
+    if (!uri) return;
+    try {
+      const dest = await storeImageCopy(uri, "product-neu", imageUrl);
+      setImageUrl(dest);
+    } catch {
+      setImageUrl(uri);
+    }
+  };
 
   const save = async () => {
     const cleanName = name.trim();
@@ -37,6 +55,7 @@ export default function ProductFormScreen() {
       quantity: quantity.trim() || undefined,
       timestamp: Date.now(),
       expiresAt: hasDate ? date.getTime() : undefined,
+      imageUrl: imageUrl ?? undefined,
     });
     // Zurück zum Bestand
     router.replace("/journal");
@@ -71,6 +90,36 @@ export default function ProductFormScreen() {
           placeholder="z. B. 500 g"
           placeholderTextColor="#9a8b72"
         />
+
+        <Text style={styles.label}>Bild (optional)</Text>
+        <View style={styles.imgRow}>
+          {imageUrl ? (
+            <Image source={{ uri: imageUrl }} style={styles.imgPreview} />
+          ) : (
+            <View style={[styles.imgPreview, styles.imgPreviewEmpty]}>
+              <Text style={styles.imgPreviewEmoji}>📦</Text>
+            </View>
+          )}
+          <View style={styles.imgButtons}>
+            <Pressable style={styles.imgBtn} onPress={() => chooseImage(true)}>
+              <Text style={styles.imgBtnText}>📷 Kamera</Text>
+            </Pressable>
+            <Pressable style={styles.imgBtn} onPress={() => chooseImage(false)}>
+              <Text style={styles.imgBtnText}>🖼 Galerie</Text>
+            </Pressable>
+            {imageUrl && (
+              <Pressable
+                style={styles.imgBtnClear}
+                onPress={async () => {
+                  await deleteStoredImage(imageUrl);
+                  setImageUrl(null);
+                }}
+              >
+                <Text style={styles.imgBtnClearText}>Bild entfernen</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
 
         <Text style={styles.label}>Mindesthaltbarkeit</Text>
         {hasDate ? (
@@ -150,6 +199,15 @@ const styles = StyleSheet.create({
   label: { color: "#3d3327", fontWeight: "800", fontSize: 13, marginTop: 14, marginBottom: 6 },
   input: { backgroundColor: "#fffdf8", color: "#3d3327", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
   datePreview: { color: "#2f7d4f", fontWeight: "800", marginBottom: 6 },
+  imgRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  imgPreview: { width: 72, height: 72, borderRadius: 16, backgroundColor: "#f3e3cb" },
+  imgPreviewEmpty: { alignItems: "center", justifyContent: "center" },
+  imgPreviewEmoji: { fontSize: 32 },
+  imgButtons: { gap: 8 },
+  imgBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingVertical: 7, paddingHorizontal: 12, alignSelf: "flex-start" },
+  imgBtnText: { color: "#2f7d4f", fontSize: 13, fontWeight: "800" },
+  imgBtnClear: { alignSelf: "flex-start" },
+  imgBtnClearText: { color: "#b3401e", fontSize: 12, fontWeight: "700" },
   row: { flexDirection: "row", gap: 10, marginTop: 8 },
   smallBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
   smallBtnText: { color: "#2f7d4f", fontWeight: "700", fontSize: 12 },
