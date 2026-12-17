@@ -1,4 +1,9 @@
-import { useFocusEffect, useLocalSearchParams, Stack } from "expo-router";
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+  Stack,
+} from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   Alert,
@@ -35,6 +40,7 @@ const SOON_DAYS = 7;
 export default function JournalListScreen() {
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode = params.mode === "soon" ? "soon" : "all";
+  const router = useRouter();
   const [scans, setScans] = useState<Scan[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [sortMode, setSortMode] = useState<SortMode>("mhd-asc");
@@ -159,6 +165,21 @@ export default function JournalListScreen() {
     ]);
   };
 
+  const askMenu = () => {
+    Alert.alert(
+      mode === "soon" ? "Läuft bald ab" : "Gesamter Bestand",
+      undefined,
+      [
+        {
+          text: mode === "soon" ? "🗑 Alles hier löschen" : "🗑 Bestand löschen",
+          style: "destructive" as const,
+          onPress: deleteAll,
+        },
+        { text: "Abbrechen", style: "cancel" as const },
+      ]
+    );
+  };
+
   const deleteSelected = () => {
     if (selected.size === 0) return;
     Alert.alert(
@@ -271,12 +292,21 @@ export default function JournalListScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <Stack.Screen
-        options={{ title: mode === "soon" ? "Läuft bald ab" : "Gesamter Bestand" }}
+        options={{
+          title: mode === "soon" ? "Läuft bald ab" : "Gesamter Bestand",
+          // Zerstörerische Aktionen liegen bewusst versteckt im "⋯"-Menü,
+          // nicht als dauerhaft sichtbarer Button.
+          headerRight: () => (
+            <Pressable onPress={askMenu} hitSlop={8}>
+              <Text style={styles.menuBtn}>⋯</Text>
+            </Pressable>
+          ),
+        }}
       />
       <Text style={styles.hint}>
         {mode === "soon"
-          ? "Alle Produkte, die in den nächsten 7 Tagen ablaufen. Antippen zum Auswählen, dann unten löschen."
-          : "Dein gesamter Bestand. Antippen zum Auswählen, dann unten löschen."}
+          ? "Alle Produkte, die in den nächsten 7 Tagen ablaufen. Antippen zum Auswählen — unten Rezepte finden oder löschen. Alles löschen findest du oben unter „⋯“."
+          : "Dein gesamter Bestand. Antippen zum Auswählen — unten Rezepte finden oder löschen. Bestand löschen findest du oben unter „⋯“."}
       </Text>
 
       <View style={styles.toolbar}>
@@ -309,23 +339,26 @@ export default function JournalListScreen() {
         contentContainerStyle={items.length === 0 ? styles.emptyList : undefined}
       />
 
-      <View style={styles.bottomBar}>
-        {selected.size > 0 && (
-          <Pressable style={styles.deleteSelBtn} onPress={deleteSelected}>
-            <Text style={styles.deleteSelText}>
-              🗑 {selected.size} löschen
+      {selected.size > 0 && (
+        <View style={styles.bottomBar}>
+          <Pressable
+            style={styles.cookBtn}
+            onPress={() =>
+              router.push({
+                pathname: "/recipes",
+                params: { ids: [...selected].join(",") },
+              })
+            }
+          >
+            <Text style={styles.cookBtnText}>
+              🍳 Rezepte finden ({selected.size})
             </Text>
           </Pressable>
-        )}
-        <Pressable
-          style={[styles.deleteAllBtn, items.length === 0 && styles.btnDisabled]}
-          onPress={deleteAll}
-        >
-          <Text style={styles.deleteAllText}>
-            {mode === "soon" ? "Alles hier löschen" : "Bestand löschen"}
-          </Text>
-        </Pressable>
-      </View>
+          <Pressable style={styles.deleteSelBtn} onPress={deleteSelected}>
+            <Text style={styles.deleteSelText}>🗑 {selected.size}</Text>
+          </Pressable>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -357,9 +390,9 @@ const styles = StyleSheet.create({
   badgeGruen: { backgroundColor: "#e3efe6" },
   badgeText: { fontSize: 10.5, fontWeight: "800", color: "#6d5f4b" },
   bottomBar: { flexDirection: "row", gap: 8, paddingVertical: 10 },
-  deleteSelBtn: { backgroundColor: "#b3401e", borderRadius: 20, paddingVertical: 12, paddingHorizontal: 16, justifyContent: "center" },
-  deleteSelText: { color: "#fff", fontWeight: "800", fontSize: 13 },
-  deleteAllBtn: { flex: 1, backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#e5b9a5", borderRadius: 20, paddingVertical: 12, alignItems: "center" },
-  deleteAllText: { color: "#b3401e", fontWeight: "800", fontSize: 13 },
-  btnDisabled: { opacity: 0.4 },
+  cookBtn: { flex: 1, backgroundColor: "#2f7d4f", borderRadius: 20, paddingVertical: 13, alignItems: "center" },
+  cookBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },
+  deleteSelBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#e5b9a5", borderRadius: 20, paddingHorizontal: 14, justifyContent: "center" },
+  deleteSelText: { color: "#b3401e", fontWeight: "800", fontSize: 13 },
+  menuBtn: { color: "#3d3327", fontSize: 22, fontWeight: "800", paddingHorizontal: 8 },
 });
