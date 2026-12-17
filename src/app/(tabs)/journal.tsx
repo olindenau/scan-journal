@@ -2,7 +2,6 @@ import { useRouter, useFocusEffect } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
   Alert,
-  Button,
   FlatList,
   Image,
   Pressable,
@@ -18,9 +17,12 @@ import {
   requestAndPickImage,
   storeImageCopy,
 } from "../../lib/images";
-import { clearScans, loadScans, updateScan, Scan } from "../../lib/storage";
+import { loadScans, updateScan, Scan } from "../../lib/storage";
 
 const SOON_DAYS = 7;
+/** Wie viele Einträge die Übersicht je Sektion zeigt — den Rest gibt es
+ * auf der Vollbild-Seite (journal-list). */
+const PREVIEW_COUNT = 3;
 
 export default function JournalScreen() {
   const router = useRouter();
@@ -235,7 +237,19 @@ export default function JournalScreen() {
           <Text style={styles.sectionTitle}>
             Läuft bald ab ({view.soon.length})
           </Text>
-          {view.soon.map((s) => renderOpenItem(s))}
+          {view.soon.slice(0, PREVIEW_COUNT).map((s) => renderOpenItem(s))}
+          {view.soon.length > PREVIEW_COUNT && (
+            <Pressable
+              style={styles.seeAllBtn}
+              onPress={() =>
+                router.push({ pathname: "/journal-list", params: { mode: "soon" } })
+              }
+            >
+              <Text style={styles.seeAllText}>
+                Alle anzeigen ({view.soon.length}) →
+              </Text>
+            </Pressable>
+          )}
         </>
       )}
 
@@ -259,7 +273,7 @@ export default function JournalScreen() {
         </View>
       </View>
       <FlatList
-        data={sortedOpen}
+        data={sortedOpen.slice(0, PREVIEW_COUNT)}
         keyExtractor={(item) => String(item.timestamp)}
         ListEmptyComponent={
           <Text style={styles.empty}>
@@ -267,6 +281,22 @@ export default function JournalScreen() {
           </Text>
         }
         renderItem={({ item }) => renderOpenItem(item)}
+        ListFooterComponent={
+          sortedOpen.length > PREVIEW_COUNT ? (
+            <Pressable
+              style={styles.seeAllBtn}
+              onPress={() =>
+                router.push({ pathname: "/journal-list", params: { mode: "all" } })
+              }
+            >
+              <Text style={styles.seeAllText}>
+                Alle anzeigen ({sortedOpen.length}) →
+              </Text>
+            </Pressable>
+          ) : (
+            <View />
+          )
+        }
       />
 
       {selected.size > 0 && (
@@ -292,25 +322,6 @@ export default function JournalScreen() {
           </Pressable>
         </View>
       )}
-
-      <Button
-        title="Journal löschen"
-        color="#b35c2e"
-        onPress={() =>
-          Alert.alert("Journal löschen?", "Alle Scans werden entfernt.", [
-            { text: "Abbrechen", style: "cancel" },
-            {
-              text: "Löschen",
-              style: "destructive",
-              onPress: async () => {
-                await clearScans();
-                setSelected(new Set());
-                refresh();
-              },
-            },
-          ])
-        }
-      />
     </SafeAreaView>
   );
 }
@@ -328,6 +339,8 @@ const styles = StyleSheet.create({
   sortBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, marginTop: 14 },
   sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   empty: { color: "#9a8b72", marginTop: 8, marginBottom: 8 },
+  seeAllBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingVertical: 9, alignItems: "center", marginBottom: 8 },
+  seeAllText: { color: "#2f7d4f", fontSize: 13, fontWeight: "800" },
   row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8 },
   rowSelected: { borderColor: "#2f7d4f", borderWidth: 2, backgroundColor: "#eef7f0" },
   rowPressed: { backgroundColor: "#f3ead9" },

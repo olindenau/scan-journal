@@ -31,6 +31,10 @@ export default function RootLayout() {
           name="product-form"
           options={{ title: "Produkt anlegen" }}
         />
+        <Stack.Screen
+          name="journal-list"
+          options={{ title: "Bestand" }}
+        />
       </Stack>
     </>
   );
