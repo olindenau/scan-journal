@@ -60,10 +60,14 @@ export default function RootLayout() {
             ),
           }}
         />
-        {/* Rezept-Editor: über Rezepte-Tab erreichbar, kein eigener Reiter */}
+        {/* Rezept-Editor und Rezeptansicht: über Rezepte-Tab erreichbar, kein eigener Reiter */}
         <Tabs.Screen
           name="recipe-form"
           options={{ title: "Rezept bearbeiten", href: null }}
+        />
+        <Tabs.Screen
+          name="recipe-detail"
+          options={{ title: "Rezept", href: null }}
         />
       </Tabs>
     </>

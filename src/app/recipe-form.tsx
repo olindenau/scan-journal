@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Recipe } from "../data/recipes";
-import { loadUserRecipes, upsertRecipe } from "../lib/userRecipes";
+import { loadLibrary, upsertRecipe } from "../lib/userRecipes";
 
 type DraftIngredient = { name: string; keywords: string; grams: string };
 
@@ -28,7 +28,9 @@ export default function RecipeFormScreen() {
 
   useEffect(() => {
     if (!params.id) return;
-    loadUserRecipes().then((all) => {
+    // Aus der gesamten Bibliothek laden — auch mitgelieferte Rezepte sind
+    // so bearbeitbar; das Speichern legt eine eigene Version mit gleicher id an.
+    loadLibrary().then((all) => {
       const r = all.find((x) => x.id === params.id);
       if (!r) return;
       setEditingId(r.id);
