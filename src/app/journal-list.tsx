@@ -7,6 +7,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,6 +18,7 @@ import {
   requestAndPickImage,
   storeImageCopy,
 } from "../lib/images";
+import { SORT_OPTIONS, SortMode, sortLabel } from "../lib/sortOptions";
 import {
   clearScans,
   loadScans,
@@ -35,6 +37,8 @@ export default function JournalListScreen() {
   const mode = params.mode === "soon" ? "soon" : "all";
   const [scans, setScans] = useState<Scan[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [sortMode, setSortMode] = useState<SortMode>("mhd-asc");
+  const [query, setQuery] = useState("");
 
   const refresh = useCallback(() => {
     loadScans().then(setScans);
@@ -42,16 +46,70 @@ export default function JournalListScreen() {
   useFocusEffect(refresh);
 
   const items = useMemo(() => {
-    const open = scans.filter((s) => !s.consumedAt);
+    const q = query.trim().toLowerCase();
+    const matches = (s: Scan) =>
+      !q ||
+      [s.name, s.brand, s.quantity, s.categories, `#${s.code}`]
+        .filter(Boolean)
+        .some((f) => String(f).toLowerCase().includes(q));
+    const nameOf = (s: Scan) => s.name ?? `Unbekanntes Produkt #${s.code}`;
     if (mode === "soon") {
-      return open
+      return scans
         .filter(
-          (s) => s.expiresAt !== undefined && daysUntil(s.expiresAt) <= SOON_DAYS
+          (s) =>
+            !s.consumedAt &&
+            s.expiresAt !== undefined &&
+            daysUntil(s.expiresAt) <= SOON_DAYS &&
+            matches(s)
         )
         .sort((a, b) => (a.expiresAt ?? 0) - (b.expiresAt ?? 0));
     }
-    return open;
-  }, [scans, mode]);
+    const key = (s: Scan) =>
+      s.expiresAt !== undefined ? daysUntil(s.expiresAt) : null;
+    const byMhd = (a: Scan, b: Scan, asc: boolean) => {
+      const ka = key(a);
+      const kb = key(b);
+      if (ka === null && kb === null) return 0;
+      if (ka === null) return 1;
+      if (kb === null) return -1;
+      return asc ? ka - kb : kb - ka;
+    };
+    const byName = (a: Scan, b: Scan, asc: boolean) =>
+      asc
+        ? nameOf(a).localeCompare(nameOf(b), "de")
+        : nameOf(b).localeCompare(nameOf(a), "de");
+    const cmp = (a: Scan, b: Scan) => {
+      switch (sortMode) {
+        case "mhd-asc":
+          return byMhd(a, b, true);
+        case "mhd-desc":
+          return byMhd(a, b, false);
+        case "name-asc":
+          return byName(a, b, true);
+        case "name-desc":
+          return byName(a, b, false);
+        case "added":
+          return b.timestamp - a.timestamp;
+      }
+    };
+    return scans
+      .filter((s) => !s.consumedAt && matches(s))
+      .sort(cmp);
+  }, [scans, mode, sortMode, query]);
+
+  const askSortMode = () => {
+    Alert.alert(
+      "Sortieren",
+      undefined,
+      [
+        ...SORT_OPTIONS.map((o) => ({
+          text: `${sortMode === o.key ? "✓ " : ""}${o.label}`,
+          onPress: () => setSortMode(o.key),
+        })),
+        { text: "Abbrechen", style: "cancel" as const },
+      ]
+    );
+  };
 
   const toggleSelect = (ts: number) =>
     setSelected((prev) => {
@@ -221,6 +279,22 @@ export default function JournalListScreen() {
           : "Dein gesamter Bestand. Antippen zum Auswählen, dann unten löschen."}
       </Text>
 
+      <View style={styles.toolbar}>
+        <TextInput
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="🔍 Suchen (Name, Marke …)"
+          placeholderTextColor="#9a8b72"
+          autoCorrect={false}
+        />
+        {mode === "all" && (
+          <Pressable style={styles.sortBtn} onPress={askSortMode}>
+            <Text style={styles.sortBtnText}>⇅ {sortLabel(sortMode)}</Text>
+          </Pressable>
+        )}
+      </View>
+
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.timestamp)}
@@ -259,6 +333,10 @@ export default function JournalListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#faf5ec", paddingHorizontal: 16 },
   hint: { color: "#9a8b72", fontSize: 12, lineHeight: 17, marginTop: 4, marginBottom: 8 },
+  toolbar: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
+  searchInput: { flex: 1, backgroundColor: "#fffdf8", color: "#3d3327", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", paddingHorizontal: 12, paddingVertical: 9, fontSize: 14 },
+  sortBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 9 },
+  sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   empty: { color: "#9a8b72", textAlign: "center", marginTop: 24 },
   emptyList: { flexGrow: 1, justifyContent: "center" },
   row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8 },

@@ -7,6 +7,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -18,6 +19,7 @@ import {
   storeImageCopy,
 } from "../../lib/images";
 import { loadScans, updateScan, Scan } from "../../lib/storage";
+import { SORT_OPTIONS, SortMode, sortLabel } from "../../lib/sortOptions";
 
 const SOON_DAYS = 7;
 /** Wie viele Einträge die Übersicht je Sektion zeigt — den Rest gibt es
@@ -27,7 +29,8 @@ const PREVIEW_COUNT = 3;
 export default function JournalScreen() {
   const router = useRouter();
   const [scans, setScans] = useState<Scan[]>([]);
-  const [sortAsc, setSortAsc] = useState(true);
+  const [sortMode, setSortMode] = useState<SortMode>("mhd-asc");
+  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
 
   const refresh = React.useCallback(() => {
@@ -50,18 +53,67 @@ export default function JournalScreen() {
     return { open, consumed, soon, rate };
   }, [scans]);
 
-  // Sortierung: nach Tagen bis MHD, Produkte ohne MHD immer hinten
+  // Suche + Sortierung: Standard ist MHD aufsteigend (bald zuerst);
+  // Produkte ohne MHD stehen bei MHD-Sortierung immer hinten.
   const sortedOpen = useMemo(() => {
-    const key = (s: Scan) => (s.expiresAt !== undefined ? daysUntil(s.expiresAt) : null);
-    return [...view.open].sort((a, b) => {
+    const q = query.trim().toLowerCase();
+    const filtered = q
+      ? view.open.filter((s) =>
+          [
+            s.name,
+            s.brand,
+            s.quantity,
+            s.categories,
+            `#${s.code}`,
+          ]
+            .filter(Boolean)
+            .some((f) => String(f).toLowerCase().includes(q))
+        )
+      : view.open;
+    const key = (s: Scan) =>
+      s.expiresAt !== undefined ? daysUntil(s.expiresAt) : null;
+    const nameOf = (s: Scan) => s.name ?? `Unbekanntes Produkt #${s.code}`;
+    const byMhd = (a: Scan, b: Scan, asc: boolean) => {
       const ka = key(a);
       const kb = key(b);
       if (ka === null && kb === null) return 0;
       if (ka === null) return 1;
       if (kb === null) return -1;
-      return sortAsc ? ka - kb : kb - ka;
+      return asc ? ka - kb : kb - ka;
+    };
+    const byName = (a: Scan, b: Scan, asc: boolean) =>
+      asc
+        ? nameOf(a).localeCompare(nameOf(b), "de")
+        : nameOf(b).localeCompare(nameOf(a), "de");
+    return [...filtered].sort((a, b) => {
+      switch (sortMode) {
+        case "mhd-asc":
+          return byMhd(a, b, true);
+        case "mhd-desc":
+          return byMhd(a, b, false);
+        case "name-asc":
+          return byName(a, b, true);
+        case "name-desc":
+          return byName(a, b, false);
+        case "added":
+          return b.timestamp - a.timestamp;
+      }
     });
-  }, [view.open, sortAsc]);
+  }, [view.open, sortMode, query]);
+
+  const askSortMode = () => {
+    Alert.alert(
+      "Sortieren",
+      undefined,
+      [
+        ...SORT_OPTIONS.map((o) => ({
+          text: `${sortMode === o.key ? "✓ " : ""}${o.label}`,
+          onPress: () => setSortMode(o.key),
+        })),
+        { text: "Abbrechen", style: "cancel" as const },
+      ]
+    );
+  };
 
   const toggleSelect = (ts: number) =>
     setSelected((prev) => {
@@ -256,13 +308,8 @@ export default function JournalScreen() {
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Bestand ({view.open.length})</Text>
         <View style={styles.sectionActions}>
-          <Pressable
-            style={styles.sortBtn}
-            onPress={() => setSortAsc((v) => !v)}
-          >
-            <Text style={styles.sortBtnText}>
-              MHD {sortAsc ? "↑" : "↓"}
-            </Text>
+          <Pressable style={styles.sortBtn} onPress={askSortMode}>
+            <Text style={styles.sortBtnText}>⇅ {sortLabel(sortMode)}</Text>
           </Pressable>
           <Pressable
             style={styles.addBtn}
@@ -272,8 +319,18 @@ export default function JournalScreen() {
           </Pressable>
         </View>
       </View>
+      {view.open.length > 5 && (
+        <TextInput
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="🔍 Bestand durchsuchen (Name, Marke …)"
+          placeholderTextColor="#9a8b72"
+          autoCorrect={false}
+        />
+      )}
       <FlatList
-        data={sortedOpen.slice(0, PREVIEW_COUNT)}
+        data={query.trim() ? sortedOpen : sortedOpen.slice(0, PREVIEW_COUNT)}
         keyExtractor={(item) => String(item.timestamp)}
         ListEmptyComponent={
           <Text style={styles.empty}>
@@ -282,7 +339,7 @@ export default function JournalScreen() {
         }
         renderItem={({ item }) => renderOpenItem(item)}
         ListFooterComponent={
-          sortedOpen.length > PREVIEW_COUNT ? (
+          query.trim() === "" && sortedOpen.length > PREVIEW_COUNT ? (
             <Pressable
               style={styles.seeAllBtn}
               onPress={() =>
@@ -338,6 +395,7 @@ const styles = StyleSheet.create({
   addBtnText: { color: "#fff", fontSize: 12, fontWeight: "800" },
   sortBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, marginTop: 14 },
   sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
+  searchInput: { backgroundColor: "#fffdf8", color: "#3d3327", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, marginTop: 8 },
   empty: { color: "#9a8b72", marginTop: 8, marginBottom: 8 },
   seeAllBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingVertical: 9, alignItems: "center", marginBottom: 8 },
   seeAllText: { color: "#2f7d4f", fontSize: 13, fontWeight: "800" },
