@@ -16,6 +16,8 @@ import {
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import { Recipe } from "../data/recipes";
 import { checkIngredients } from "../lib/cook";
 import { recipeToQrPayload } from "../lib/recipeShare";
@@ -23,6 +25,7 @@ import {
   deleteUserRecipe,
   loadLibrary,
   loadUserRecipes,
+  upsertRecipe,
 } from "../lib/userRecipes";
 import { loadScans, Scan } from "../lib/storage";
 
@@ -84,6 +87,65 @@ export default function RecipeDetailScreen() {
     );
   };
 
+  // Bild direkt in der Rezeptansicht austauschen — ohne Umweg übers
+  // Bearbeiten-Formular. Gespeichert wird sofort; die Ansicht bleibt offen.
+  const swapImage = async (useCamera: boolean) => {
+    if (!recipe) return;
+    const perm = useCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert(
+        "Zugriff fehlt",
+        useCamera
+          ? "Für Fotos braucht die App Kamera-Zugriff (Einstellungen → Apps → Scan-Journal → Berechtigungen)."
+          : "Für die Galerie braucht die App Zugriff auf deine Fotos (Einstellungen → Apps → Scan-Journal → Berechtigungen)."
+      );
+      return;
+    }
+    const result = useCamera
+      ? await ImagePicker.launchCameraAsync({
+          mediaTypes: ["images"],
+          quality: 0.5,
+          allowsEditing: true,
+          aspect: [1, 1],
+        })
+      : await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ["images"],
+          quality: 0.5,
+          allowsEditing: true,
+          aspect: [1, 1],
+        });
+    if (result.canceled || result.assets.length === 0) return;
+    const uri = result.assets[0].uri;
+    try {
+      // Eindeutiger Dateiname (Rezept-ID + Zeitstempel), damit das neue
+      // Bild sofort erscheint und nicht aus dem Image-Cache das alte kommt.
+      const docDir = FileSystem.documentDirectory ?? "";
+      const dest = `${docDir}recipe-${recipe.id}-${Date.now()}.jpg`;
+      const oldImage = recipe.imageUrl;
+      if (oldImage !== undefined && oldImage.startsWith(docDir)) {
+        try {
+          await FileSystem.deleteAsync(oldImage, { idempotent: true });
+        } catch {}
+      }
+      await FileSystem.copyAsync({ from: uri, to: dest });
+      await upsertRecipe({ ...recipe, imageUrl: dest });
+      load();
+    } catch {
+      Alert.alert("Fehler", "Das Bild konnte nicht gespeichert werden.");
+    }
+  };
+
+  const askImageSource = () => {
+    if (!recipe) return;
+    Alert.alert("Rezeptbild ändern", recipe.title, [
+      { text: "📷 Kamera", onPress: () => swapImage(true) },
+      { text: "🖼 Galerie", onPress: () => swapImage(false) },
+      { text: "Abbrechen", style: "cancel" },
+    ]);
+  };
+
   if (!recipe) {
     return (
       <SafeAreaView style={styles.container}>
@@ -96,11 +158,18 @@ export default function RecipeDetailScreen() {
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
-          {recipe.imageUrl ? (
-            <Image source={{ uri: recipe.imageUrl }} style={styles.heroImage} />
-          ) : (
-            <Text style={styles.emoji}>{recipe.emoji}</Text>
-          )}
+          <Pressable onPress={askImageSource} style={styles.heroImageWrap}>
+            {recipe.imageUrl ? (
+              <Image source={{ uri: recipe.imageUrl }} style={styles.heroImage} />
+            ) : (
+              <View style={[styles.heroImage, styles.heroImageEmpty]}>
+                <Text style={styles.heroEmoji}>{recipe.emoji}</Text>
+              </View>
+            )}
+            <View style={styles.heroCameraBadge}>
+              <Text style={styles.heroCameraBadgeText}>📷</Text>
+            </View>
+          </Pressable>
           <Text style={styles.title}>{recipe.title}</Text>
           <View style={styles.metaRow}>
             <View style={styles.chip}>
@@ -219,7 +288,24 @@ const styles = StyleSheet.create({
   empty: { color: "#9a8b72", textAlign: "center", marginTop: 32 },
   hero: { alignItems: "center", marginTop: 8 },
   emoji: { fontSize: 52 },
+  heroImageWrap: { position: "relative" },
   heroImage: { width: 96, height: 96, borderRadius: 24, backgroundColor: "#f3e3cb" },
+  heroImageEmpty: { alignItems: "center", justifyContent: "center" },
+  heroEmoji: { fontSize: 44 },
+  heroCameraBadge: {
+    position: "absolute",
+    right: -6,
+    bottom: -6,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#fffdf8",
+    borderWidth: 1,
+    borderColor: "#d5e6d9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroCameraBadgeText: { fontSize: 13 },
   title: { color: "#3d3327", fontSize: 22, fontWeight: "800", textAlign: "center", marginTop: 6 },
   metaRow: { flexDirection: "row", gap: 8, marginTop: 10 },
   chip: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },

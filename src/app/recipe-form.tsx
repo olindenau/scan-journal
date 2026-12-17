@@ -30,8 +30,6 @@ export default function RecipeFormScreen() {
   const [stepsText, setStepsText] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  // Stabile ID für den Bilddateinamen (unabhängig vom Speicher-Zeitpunkt)
-  const [fileId] = useState(() => `user-${Date.now()}`);
 
   useEffect(() => {
     if (!params.id) return;
@@ -90,7 +88,18 @@ export default function RecipeFormScreen() {
     if (result.canceled || result.assets.length === 0) return;
     const uri = result.assets[0].uri;
     try {
-      const dest = `${FileSystem.documentDirectory}recipe-${fileId}.jpg`;
+      // Dateiname pro Rezept + Zeitstempel: eindeutiger URI, damit das
+      // neue Bild sofort angezeigt wird (React Native cacht Datei-URIs
+      // mit gleichem Pfad und würde sonst das alte Bild zeigen).
+      const baseId = editingId ?? `user-${Date.now()}`;
+      const docDir = FileSystem.documentDirectory ?? "";
+      const dest = `${docDir}recipe-${baseId}-${Date.now()}.jpg`;
+      const oldImage = imageUrl;
+      if (oldImage !== null && oldImage.startsWith(docDir)) {
+        try {
+          await FileSystem.deleteAsync(oldImage, { idempotent: true });
+        } catch {}
+      }
       await FileSystem.copyAsync({ from: uri, to: dest });
       setImageUrl(dest);
     } catch {
