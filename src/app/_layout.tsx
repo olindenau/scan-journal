@@ -69,6 +69,10 @@ export default function RootLayout() {
           name="recipe-detail"
           options={{ title: "Rezept", href: null }}
         />
+        <Tabs.Screen
+          name="product-form"
+          options={{ title: "Produkt anlegen", href: null }}
+        />
       </Tabs>
     </>
   );

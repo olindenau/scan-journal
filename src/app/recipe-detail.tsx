@@ -6,6 +6,7 @@ import {
 import React, { useCallback, useMemo, useState } from "react";
 import {
   Alert,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -95,7 +96,11 @@ export default function RecipeDetailScreen() {
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
-          <Text style={styles.emoji}>{recipe.emoji}</Text>
+          {recipe.imageUrl ? (
+            <Image source={{ uri: recipe.imageUrl }} style={styles.heroImage} />
+          ) : (
+            <Text style={styles.emoji}>{recipe.emoji}</Text>
+          )}
           <Text style={styles.title}>{recipe.title}</Text>
           <View style={styles.metaRow}>
             <View style={styles.chip}>
@@ -214,6 +219,7 @@ const styles = StyleSheet.create({
   empty: { color: "#9a8b72", textAlign: "center", marginTop: 32 },
   hero: { alignItems: "center", marginTop: 8 },
   emoji: { fontSize: 52 },
+  heroImage: { width: 96, height: 96, borderRadius: 24, backgroundColor: "#f3e3cb" },
   title: { color: "#3d3327", fontSize: 22, fontWeight: "800", textAlign: "center", marginTop: 6 },
   metaRow: { flexDirection: "row", gap: 8, marginTop: 10 },
   chip: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },

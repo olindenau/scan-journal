@@ -12,6 +12,8 @@ export type Recipe = {
   emoji: string;
   title: string;
   timeMin: number;
+  /** Eigenes Foto (lokale Datei-URI) — ersetzt das Emoji als Icon. */
+  imageUrl?: string;
   ingredients: RecipeIngredient[];
   steps: string[];
 };

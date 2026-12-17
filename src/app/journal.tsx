@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import { useRouter, useFocusEffect } from "expo-router";
+import React, { useMemo, useState } from "react";
 import {
   Alert,
   Button,
@@ -27,9 +27,9 @@ export default function JournalScreen() {
     loadScans().then(setScans);
   }, []);
 
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  // Bei jedem Fokus neu laden — wichtig, damit nach dem manuellen
+  // Anlegen (product-form) die Liste sofort aktuell ist.
+  useFocusEffect(refresh);
 
   // Abgeleitete Sichten — Bestand wird nie gespeichert, nur berechnet:
   const view = useMemo(() => {
@@ -192,14 +192,22 @@ export default function JournalScreen() {
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Bestand ({view.open.length})</Text>
-        <Pressable
-          style={styles.sortBtn}
-          onPress={() => setSortAsc((v) => !v)}
-        >
-          <Text style={styles.sortBtnText}>
-            MHD {sortAsc ? "↑ aufsteigend" : "↓ absteigend"}
-          </Text>
-        </Pressable>
+        <View style={styles.sectionActions}>
+          <Pressable
+            style={styles.sortBtn}
+            onPress={() => setSortAsc((v) => !v)}
+          >
+            <Text style={styles.sortBtnText}>
+              MHD {sortAsc ? "↑" : "↓"}
+            </Text>
+          </Pressable>
+          <Pressable
+            style={styles.addBtn}
+            onPress={() => router.push("/product-form")}
+          >
+            <Text style={styles.addBtnText}>＋ Produkt</Text>
+          </Pressable>
+        </View>
       </View>
       <FlatList
         data={sortedOpen}
@@ -265,6 +273,9 @@ const styles = StyleSheet.create({
   statsValue: { color: "#2f7d4f", fontSize: 17, fontWeight: "800", marginTop: 4 },
   sectionTitle: { color: "#3d3327", fontWeight: "800", fontSize: 16, marginTop: 16, marginBottom: 4 },
   sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  sectionActions: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 },
+  addBtn: { backgroundColor: "#2f7d4f", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
+  addBtnText: { color: "#fff", fontSize: 12, fontWeight: "800" },
   sortBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, marginTop: 14 },
   sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   empty: { color: "#9a8b72", marginTop: 8, marginBottom: 8 },

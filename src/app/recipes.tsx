@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -122,7 +123,11 @@ export default function RecipesScreen() {
                   })
                 }
               >
-                <Text style={styles.libEmoji}>{r.emoji}</Text>
+                {r.imageUrl ? (
+                  <Image source={{ uri: r.imageUrl }} style={styles.libThumb} />
+                ) : (
+                  <Text style={styles.libEmoji}>{r.emoji}</Text>
+                )}
                 <View style={{ flex: 1 }}>
                   <Text style={styles.libName} numberOfLines={1}>
                     {r.title}
@@ -174,7 +179,11 @@ function MatchCard({ match, onPress }: { match: RecipeMatch; onPress: () => void
   return (
     <Pressable style={styles.card} onPress={onPress}>
       <View style={styles.cardHead}>
-        <Text style={styles.emoji}>{r.emoji}</Text>
+        {r.imageUrl ? (
+          <Image source={{ uri: r.imageUrl }} style={styles.thumb} />
+        ) : (
+          <Text style={styles.emoji}>{r.emoji}</Text>
+        )}
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{r.title}</Text>
           <Text style={styles.sub}>
@@ -213,6 +222,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: "#fffdf8", borderRadius: 16, borderWidth: 1, borderColor: "#ece2cf", padding: 14, marginBottom: 12 },
   cardHead: { flexDirection: "row", alignItems: "center" },
   emoji: { fontSize: 26, marginRight: 10 },
+  thumb: { width: 40, height: 40, borderRadius: 10, marginRight: 10, backgroundColor: "#f3e3cb" },
   title: { color: "#3d3327", fontSize: 16, fontWeight: "800" },
   sub: { color: "#9a8b72", fontSize: 12, marginTop: 2 },
   portionBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
@@ -229,6 +239,7 @@ const styles = StyleSheet.create({
   libHint: { color: "#9a8b72", fontSize: 12, marginVertical: 8, lineHeight: 17 },
   libRow: { flexDirection: "row", alignItems: "center", backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", padding: 10, marginBottom: 8 },
   libEmoji: { fontSize: 20, marginRight: 8 },
+  libThumb: { width: 36, height: 36, borderRadius: 8, marginRight: 8, backgroundColor: "#f3e3cb" },
   libName: { color: "#3d3327", fontSize: 14, fontWeight: "700" },
   libSub: { color: "#9a8b72", fontSize: 11, marginTop: 1 },
   libAvail: { fontSize: 11, fontWeight: "700", marginTop: 2, color: "#9a8b72" },

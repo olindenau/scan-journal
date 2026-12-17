@@ -1,6 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
+  Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,6 +11,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import { Recipe } from "../data/recipes";
 import { loadLibrary, upsertRecipe } from "../lib/userRecipes";
 
@@ -24,7 +28,10 @@ export default function RecipeFormScreen() {
   const [timeMin, setTimeMin] = useState("30");
   const [ingredients, setIngredients] = useState<DraftIngredient[]>([{ ...emptyDraft }]);
   const [stepsText, setStepsText] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Stabile ID für den Bilddateinamen (unabhängig vom Speicher-Zeitpunkt)
+  const [fileId] = useState(() => `user-${Date.now()}`);
 
   useEffect(() => {
     if (!params.id) return;
@@ -36,6 +43,7 @@ export default function RecipeFormScreen() {
       setEditingId(r.id);
       setEmoji(r.emoji);
       setTitle(r.title);
+      setImageUrl(r.imageUrl ?? null);
       setTimeMin(String(r.timeMin));
       setIngredients(
         r.ingredients.map((g) => ({
@@ -51,6 +59,48 @@ export default function RecipeFormScreen() {
   const updateIngredient = (i: number, patch: Partial<DraftIngredient>) =>
     setIngredients((prev) => prev.map((g, j) => (j === i ? { ...g, ...patch } : g)));
 
+  // Foto aufnehmen oder aus der Galerie wählen und dauerhaft ins
+  // App-Verzeichnis kopieren (Galerie-URIs können sich ändern/verfallen).
+  const pickImage = async (useCamera: boolean) => {
+    const perm = useCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert(
+        "Zugriff fehlt",
+        useCamera
+          ? "Für Fotos braucht die App Kamera-Zugriff (Einstellungen → Apps → Scan-Journal → Berechtigungen)."
+          : "Für die Galerie braucht die App Zugriff auf deine Fotos (Einstellungen → Apps → Scan-Journal → Berechtigungen)."
+      );
+      return;
+    }
+    const result = useCamera
+      ? await ImagePicker.launchCameraAsync({
+          mediaTypes: ["images"],
+          quality: 0.5,
+          allowsEditing: true,
+          aspect: [1, 1],
+        })
+      : await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ["images"],
+          quality: 0.5,
+          allowsEditing: true,
+          aspect: [1, 1],
+        });
+    if (result.canceled || result.assets.length === 0) return;
+    const uri = result.assets[0].uri;
+    try {
+      const dest = `${FileSystem.documentDirectory}recipe-${fileId}.jpg`;
+      await FileSystem.copyAsync({ from: uri, to: dest });
+      setImageUrl(dest);
+    } catch {
+      // Kopieren nicht möglich → Original-URI direkt verwenden
+      setImageUrl(uri);
+    }
+  };
+
+  const clearImage = () => setImageUrl(null);
+
   const save = async () => {
     const cleanTitle = title.trim();
     if (!cleanTitle) return;
@@ -59,6 +109,7 @@ export default function RecipeFormScreen() {
       emoji: emoji.trim() || "🍲",
       title: cleanTitle,
       timeMin: Math.max(1, parseInt(timeMin, 10) || 30),
+      imageUrl: imageUrl ?? undefined,
       ingredients: ingredients
         .filter((g) => g.name.trim() && parseFloat(g.grams.replace(",", ".")) > 0)
         .map((g) => ({
@@ -97,6 +148,30 @@ export default function RecipeFormScreen() {
             placeholder="z. B. Omas Kartoffelsuppe"
             placeholderTextColor="#9a8b72"
           />
+        </View>
+
+        <Text style={styles.label}>Bild (optional)</Text>
+        <View style={styles.imgRow}>
+          {imageUrl ? (
+            <Image source={{ uri: imageUrl }} style={styles.imgPreview} />
+          ) : (
+            <View style={[styles.imgPreview, styles.imgPreviewEmpty]}>
+              <Text style={styles.imgPreviewEmoji}>{emoji.trim() || "🍲"}</Text>
+            </View>
+          )}
+          <View style={styles.imgButtons}>
+            <Pressable style={styles.imgBtn} onPress={() => pickImage(true)}>
+              <Text style={styles.imgBtnText}>📷 Kamera</Text>
+            </Pressable>
+            <Pressable style={styles.imgBtn} onPress={() => pickImage(false)}>
+              <Text style={styles.imgBtnText}>🖼 Galerie</Text>
+            </Pressable>
+            {imageUrl && (
+              <Pressable style={styles.imgBtnClear} onPress={clearImage}>
+                <Text style={styles.imgBtnClearText}>Bild entfernen</Text>
+              </Pressable>
+            )}
+          </View>
         </View>
 
         <Text style={styles.label}>Dauer (Minuten)</Text>
@@ -189,6 +264,15 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 8 },
   input: { backgroundColor: "#fffdf8", color: "#3d3327", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
   emojiInput: { width: 56, textAlign: "center", fontSize: 18 },
+  imgRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  imgPreview: { width: 72, height: 72, borderRadius: 16, backgroundColor: "#f3e3cb" },
+  imgPreviewEmpty: { alignItems: "center", justifyContent: "center" },
+  imgPreviewEmoji: { fontSize: 32 },
+  imgButtons: { gap: 8 },
+  imgBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingVertical: 7, paddingHorizontal: 12, alignSelf: "flex-start" },
+  imgBtnText: { color: "#2f7d4f", fontSize: 13, fontWeight: "800" },
+  imgBtnClear: { alignSelf: "flex-start" },
+  imgBtnClearText: { color: "#b3401e", fontSize: 12, fontWeight: "700" },
   gramsInput: { width: 90 },
   kwInput: { marginTop: 6, fontSize: 12, color: "#9a8b72", backgroundColor: "#f5f0e6" },
   help: { color: "#9a8b72", fontSize: 12, lineHeight: 17, marginTop: -2, marginBottom: 10 },
