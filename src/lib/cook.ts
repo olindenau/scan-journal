@@ -50,6 +50,37 @@ function matchProduct(
   );
 }
 
+export function checkIngredients(
+  recipe: Recipe,
+  products: Scan[]
+): { owned: IngredientStatus[]; missing: IngredientStatus[] } {
+  const used = new Set<number>();
+  const owned: IngredientStatus[] = [];
+  const missing: IngredientStatus[] = [];
+
+  for (const ing of recipe.ingredients) {
+    const product = matchProduct(ing, products, used);
+    if (!product) {
+      missing.push({ ingredient: ing, missing: true, enoughForPortions: 0 });
+      continue;
+    }
+    used.add(product.timestamp);
+    const grams = parseGrams(product.quantity);
+    const enough =
+      grams && ing.gramsPerPerson > 0
+        ? Math.floor(grams / ing.gramsPerPerson)
+        : 0;
+    owned.push({
+      ingredient: ing,
+      product,
+      availableGrams: grams ?? undefined,
+      enoughForPortions: enough,
+    });
+  }
+
+  return { owned, missing };
+}
+
 export function findRecipes(
   selected: Scan[],
   library: Recipe[] = recipes
@@ -57,30 +88,7 @@ export function findRecipes(
   const results: RecipeMatch[] = [];
 
   for (const recipe of library) {
-    const used = new Set<number>();
-    const owned: IngredientStatus[] = [];
-    const missing: IngredientStatus[] = [];
-
-    for (const ing of recipe.ingredients) {
-      const product = matchProduct(ing, selected, used);
-      if (!product) {
-        missing.push({ ingredient: ing, missing: true, enoughForPortions: 0 });
-        continue;
-      }
-      used.add(product.timestamp);
-      const grams = parseGrams(product.quantity);
-      const enough =
-        grams && ing.gramsPerPerson > 0
-          ? Math.floor(grams / ing.gramsPerPerson)
-          : 0;
-      owned.push({
-        ingredient: ing,
-        product,
-        availableGrams: grams ?? undefined,
-        enoughForPortions: enough,
-      });
-    }
-
+    const { owned, missing } = checkIngredients(recipe, selected);
     if (owned.length === 0) continue; // nichts davon vorhanden → nicht anzeigen
     const portions = Math.min(...owned.map((o) => o.enoughForPortions));
     results.push({ recipe, portions, owned, missing });

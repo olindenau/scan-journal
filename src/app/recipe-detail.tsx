@@ -3,7 +3,7 @@ import {
   useRouter,
   useFocusEffect,
 } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   Alert,
   Modal,
@@ -16,28 +16,33 @@ import {
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Recipe } from "../data/recipes";
+import { checkIngredients } from "../lib/cook";
 import { recipeToQrPayload } from "../lib/recipeShare";
 import {
   deleteUserRecipe,
   loadLibrary,
   loadUserRecipes,
 } from "../lib/userRecipes";
+import { loadScans, Scan } from "../lib/storage";
 
 export default function RecipeDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [isUser, setIsUser] = useState(false);
+  const [openScans, setOpenScans] = useState<Scan[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!params.id) return;
-    const [lib, user] = await Promise.all([
+    const [lib, user, scans] = await Promise.all([
       loadLibrary(),
       loadUserRecipes(),
+      loadScans(),
     ]);
     setRecipe(lib.find((r) => r.id === params.id) ?? null);
     setIsUser(user.some((u) => u.id === params.id));
+    setOpenScans(scans.filter((s) => !s.consumedAt));
   }, [params.id]);
 
   useFocusEffect(
@@ -45,6 +50,19 @@ export default function RecipeDetailScreen() {
       load();
     }, [load])
   );
+
+  const availability = useMemo(() => {
+    if (!recipe) return null;
+    const { owned, missing } = checkIngredients(recipe, openScans);
+    const matched = new Map(
+      owned.map((o) => [o.ingredient.name, o.product])
+    );
+    return {
+      ownedCount: owned.length,
+      total: recipe.ingredients.length,
+      matched,
+    };
+  }, [recipe, openScans]);
 
   const confirmDelete = () => {
     if (!recipe) return;
@@ -88,6 +106,12 @@ export default function RecipeDetailScreen() {
                 🥣 {recipe.ingredients.length} Zutaten
               </Text>
             </View>
+            <View style={[styles.chip, styles.chipUser]}>
+              <Text style={[styles.chipText, styles.chipTextUser]}>
+                🥣 {availability?.ownedCount ?? 0}/{availability?.total ?? 0} im
+                Bestand
+              </Text>
+            </View>
             {isUser && (
               <View style={[styles.chip, styles.chipUser]}>
                 <Text style={[styles.chipText, styles.chipTextUser]}>eigen</Text>
@@ -98,13 +122,22 @@ export default function RecipeDetailScreen() {
 
         <Text style={styles.sectionTitle}>Zutaten (pro Person)</Text>
         <View style={styles.card}>
-          {recipe.ingredients.map((g) => (
-            <View key={g.name} style={styles.ingRow}>
-              <Text style={styles.ingDot}>•</Text>
-              <Text style={styles.ingName}>{g.name}</Text>
-              <Text style={styles.ingGrams}>{g.gramsPerPerson} g</Text>
-            </View>
-          ))}
+          {recipe.ingredients.map((g) => {
+            const have = availability?.matched.has(g.name);
+            return (
+              <View key={g.name} style={styles.ingRow}>
+                <Text
+                  style={[styles.ingMark, have ? styles.ingMarkOk : styles.ingMarkNo]}
+                >
+                  {have ? "✓" : "✗"}
+                </Text>
+                <Text style={styles.ingName}>{g.name}</Text>
+                <Text style={styles.ingGrams}>
+                  {have ? "im Bestand" : "fehlt"} · {g.gramsPerPerson} g
+                </Text>
+              </View>
+            );
+          })}
         </View>
 
         {recipe.steps.length > 0 && (
@@ -190,9 +223,11 @@ const styles = StyleSheet.create({
   sectionTitle: { color: "#3d3327", fontWeight: "800", fontSize: 15, marginTop: 20, marginBottom: 8 },
   card: { backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", padding: 12 },
   ingRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
-  ingDot: { color: "#2f7d4f", fontWeight: "900", width: 18 },
+  ingMark: { fontWeight: "900", width: 22, fontSize: 14 },
+  ingMarkOk: { color: "#2f7d4f" },
+  ingMarkNo: { color: "#b3401e" },
   ingName: { color: "#3d3327", fontSize: 14, flex: 1 },
-  ingGrams: { color: "#9a8b72", fontSize: 13, fontWeight: "700" },
+  ingGrams: { color: "#9a8b72", fontSize: 12, fontWeight: "600" },
   step: { color: "#3d3327", fontSize: 14, lineHeight: 20, marginBottom: 8 },
   stepNum: { fontWeight: "800", color: "#2f7d4f" },
   buttonRow: { flexDirection: "row", gap: 10, marginTop: 24 },

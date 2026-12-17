@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Recipe } from "../data/recipes";
-import { findRecipes, RecipeMatch } from "../lib/cook";
+import { checkIngredients, findRecipes, RecipeMatch } from "../lib/cook";
 import {
   deleteUserRecipe,
   loadLibrary,
@@ -50,6 +50,17 @@ export default function RecipesScreen() {
   }, [scans, params.ids]);
 
   const matches = useMemo(() => findRecipes(selected, library), [selected, library]);
+
+  // Verfügbarkeit gegen den GESAMTEN Bestand (unabhängig von der Koch-Auswahl)
+  const availability = useMemo(() => {
+    const openScans = scans.filter((s) => !s.consumedAt);
+    const map = new Map<string, { owned: number; total: number }>();
+    for (const r of library) {
+      const { owned } = checkIngredients(r, openScans);
+      map.set(r.id, { owned: owned.length, total: r.ingredients.length });
+    }
+    return map;
+  }, [library, scans]);
 
   return (
     <SafeAreaView
@@ -120,6 +131,22 @@ export default function RecipesScreen() {
                     {r.timeMin} Min · {r.ingredients.length} Zutaten
                     {isUser ? " · eigen" : ""}
                   </Text>
+                  {(() => {
+                    const av = availability.get(r.id);
+                    if (!av) return null;
+                    const all = av.owned === av.total;
+                    return (
+                      <Text
+                        style={[
+                          styles.libAvail,
+                          all ? styles.libAvailAll : av.owned > 0 ? styles.libAvailSome : null,
+                        ]}
+                      >
+                        {av.owned}/{av.total} Zutaten im Bestand
+                        {all ? " ✓" : ""}
+                      </Text>
+                    );
+                  })()}
                 </View>
               </Pressable>
               <Pressable
@@ -204,6 +231,9 @@ const styles = StyleSheet.create({
   libEmoji: { fontSize: 20, marginRight: 8 },
   libName: { color: "#3d3327", fontSize: 14, fontWeight: "700" },
   libSub: { color: "#9a8b72", fontSize: 11, marginTop: 1 },
+  libAvail: { fontSize: 11, fontWeight: "700", marginTop: 2, color: "#9a8b72" },
+  libAvailAll: { color: "#2f7d4f" },
+  libAvailSome: { color: "#9c7a12" },
   libBtn: { backgroundColor: "#e3efe6", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginLeft: 6 },
   libBtnText: { color: "#2f7d4f", fontWeight: "800", fontSize: 12 },
 });
