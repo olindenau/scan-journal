@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -31,6 +32,7 @@ export default function RecipesScreen() {
   const [library, setLibrary] = useState<Recipe[]>([]);
   const [userIds, setUserIds] = useState<Set<string>>(new Set());
   const [myName, setMyName] = useState<string | undefined>(undefined);
+  const [query, setQuery] = useState("");
 
   const refresh = useCallback(() => {
     Promise.all([loadScans(), loadLibrary(), loadUserRecipes(), loadSettings()]).then(
@@ -58,6 +60,21 @@ export default function RecipesScreen() {
   }, [scans, params.ids]);
 
   const matches = useMemo(() => findRecipes(selected, library), [selected, library]);
+
+  // Rezept-Suche: Titel und Zutaten durchsuchen
+  const filteredLibrary = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return library;
+    return library.filter(
+      (r) =>
+        r.title.toLowerCase().includes(q) ||
+        r.ingredients.some(
+          (g) =>
+            g.name.toLowerCase().includes(q) ||
+            g.keywords.some((k) => k.includes(q))
+        )
+    );
+  }, [library, query]);
 
   // Rezepte exportieren/importieren — Bilder sind gerätespezifisch
   // und werden bewusst nicht mit übertragen.
@@ -156,7 +173,7 @@ export default function RecipesScreen() {
         ))}
 
         <View style={styles.libHead}>
-          <Text style={styles.libTitle}>Alle Rezepte ({library.length})</Text>
+          <Text style={styles.libTitle}>Alle Rezepte ({filteredLibrary.length})</Text>
           <View style={styles.libHeadActions}>
             <Pressable
               style={styles.menuBtn}
@@ -172,13 +189,23 @@ export default function RecipesScreen() {
             </Pressable>
           </View>
         </View>
+        {library.length > 5 && (
+          <TextInput
+            style={styles.searchInput}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="🔍 Rezepte durchsuchen (Titel, Zutat …)"
+            placeholderTextColor="#9a8b72"
+            autoCorrect={false}
+          />
+        )}
         <Text style={styles.libHint}>
           Antippen öffnet die Rezeptansicht — dort teilen (QR), bearbeiten oder
           löschen. Rezept-QRs einfach im Haupt-Scanner scannen, um sie zu
           importieren.
         </Text>
 
-        {library.map((r) => {
+        {filteredLibrary.map((r) => {
           const isUser = userIds.has(r.id);
           return (
             <View key={r.id} style={styles.libRow}>
@@ -315,6 +342,7 @@ const styles = StyleSheet.create({
   menuBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
   menuBtnText: { color: "#3d3327", fontSize: 16, fontWeight: "800" },
   libHint: { color: "#9a8b72", fontSize: 12, marginVertical: 8, lineHeight: 17 },
+  searchInput: { backgroundColor: "#fffdf8", color: "#3d3327", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, marginBottom: 8 },
   libRow: { flexDirection: "row", alignItems: "center", backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", padding: 10, marginBottom: 8 },
   libEmoji: { fontSize: 20, marginRight: 8 },
   libThumb: { width: 36, height: 36, borderRadius: 8, marginRight: 8, backgroundColor: "#f3e3cb" },

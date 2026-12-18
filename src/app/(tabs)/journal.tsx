@@ -224,6 +224,9 @@ export default function JournalScreen() {
             {[
               item.brand,
               item.quantity,
+              item.scansCount && item.scansCount > 1
+                ? `×${item.scansCount} gescannt`
+                : null,
               item.expiresAt !== undefined
                 ? `MHD ${formatDate(item.expiresAt)}`
                 : null,
@@ -362,6 +365,20 @@ export default function JournalScreen() {
                 ? "Noch keine Scans"
                 : `Erkennungsrate: ${view.rate} %`}
             </Text>
+            {view.consumed.length > 0 && (
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: "/journal-list",
+                    params: { mode: "consumed" },
+                  })
+                }
+              >
+                <Text style={styles.consumedLink}>
+                  Verbrauchte ({view.consumed.length}) anzeigen →
+                </Text>
+              </Pressable>
+            )}
           </View>
         }
         renderSectionHeader={({ section }) =>
@@ -408,9 +425,25 @@ export default function JournalScreen() {
           )
         }
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            Bestand leer – scanne etwas, oder alles ist verbraucht. 🎉
-          </Text>
+          <View style={styles.emptyBox}>
+            <Text style={styles.empty}>
+              Bestand leer – scanne etwas, oder lege ein Produkt an. 🎉
+            </Text>
+            <View style={styles.emptyActions}>
+              <Pressable
+                style={styles.addBtn}
+                onPress={() => router.push("/product-form")}
+              >
+                <Text style={styles.addBtnText}>＋ Produkt</Text>
+              </Pressable>
+              <Pressable
+                style={styles.sortBtn}
+                onPress={() => router.navigate("/index")}
+              >
+                <Text style={styles.sortBtnText}>🔍 Scannen</Text>
+              </Pressable>
+            </View>
+          </View>
         }
       />
 
@@ -447,6 +480,7 @@ const styles = StyleSheet.create({
   statsCard: { backgroundColor: "#fffdf8", borderRadius: 16, padding: 14, marginTop: 8, borderWidth: 1, borderColor: "#ece2cf" },
   statsLabel: { color: "#9a8b72", fontSize: 13 },
   statsValue: { color: "#2f7d4f", fontSize: 17, fontWeight: "800", marginTop: 4 },
+  consumedLink: { color: "#2f7d4f", fontSize: 13, fontWeight: "700", marginTop: 8 },
   sectionTitle: { color: "#3d3327", fontWeight: "800", fontSize: 16, marginTop: 16, marginBottom: 4 },
   sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sectionActions: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 },
@@ -458,6 +492,8 @@ const styles = StyleSheet.create({
   sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   searchInput: { backgroundColor: "#fffdf8", color: "#3d3327", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, marginTop: 8 },
   empty: { color: "#9a8b72", marginTop: 8, marginBottom: 8 },
+  emptyBox: { alignItems: "center", marginTop: 16 },
+  emptyActions: { flexDirection: "row", gap: 8, marginTop: 4 },
   seeAllBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingVertical: 9, alignItems: "center", marginBottom: 8 },
   seeAllText: { color: "#2f7d4f", fontSize: 13, fontWeight: "800" },
   row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8 },

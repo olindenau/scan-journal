@@ -19,6 +19,7 @@ import {
   storeImageCopy,
 } from "../lib/images";
 import { appendScan, loadScans, updateScan } from "../lib/storage";
+import { scheduleMhdReminder } from "../lib/reminders";
 
 /** Produkt ohne Barcode manuell anlegen — oder über die Parameter
  * ts=<timestamp> ein vorhandenes Produkt bearbeiten. */
@@ -82,15 +83,18 @@ export default function ProductFormScreen() {
       expiresAt: hasDate ? date.getTime() : undefined,
       ...(imageChanged ? { imageUrl: imageUrl ?? undefined } : {}),
     };
+    const ts = editTs ?? Date.now();
     if (editTs !== null) {
       await updateScan(editTs, patch);
     } else {
       await appendScan({
         code: "manuell",
         ...patch,
-        timestamp: Date.now(),
+        timestamp: ts,
       });
     }
+    // MHD-Erinnerung (falls aktiviert) an den gespeicherten Stand angleichen
+    await scheduleMhdReminder(ts);
     // Zurück zur Bestandsliste
     router.back();
   };

@@ -23,13 +23,13 @@ import { fetchProductInfo } from "../../lib/off";
 import { RECIPE_QR_PREFIX, importRecipePayload } from "../../lib/recipeShare";
 import { FALLBACK_DAYS, suggestShelfLifeDays } from "../../lib/shelflife";
 import {
-  appendScan,
   loadScans,
-  persistScans,
   removeScan,
   updateScan,
+  upsertScan,
   Scan,
 } from "../../lib/storage";
+import { scheduleMhdReminder } from "../../lib/reminders";
 
 const SCAN_COOLDOWN_MS = 3000;
 
@@ -69,6 +69,7 @@ export default function ScannerScreen() {
       await updateScan(timestamp, {
         expiresAt: days === null ? undefined : addDays(days),
       });
+      await scheduleMhdReminder(timestamp);
       setPending(null);
       refresh();
     },
@@ -100,13 +101,18 @@ export default function ScannerScreen() {
 
       const scan: Scan = { code, timestamp: now };
       setStatus(`#${code} gespeichert – Produkte werden gesucht …`);
-      setScans((prev) => [scan, ...prev].slice(0, 20));
-      await appendScan(scan);
+      // Gleiche offene Produkte (gleicher Barcode) werden zu einem
+      // Eintrag mit Zähler zusammengefasst statt als neue Zeile.
+      const stored = await upsertScan(scan);
+      setScans((prev) => [
+        stored,
+        ...prev.filter((s) => s.timestamp !== stored.timestamp),
+      ].slice(0, 20));
 
       const info = await fetchProductInfo(code);
       const updated: Scan = info
         ? {
-            ...scan,
+            ...stored,
             name: info.name,
             brand: info.brand,
             quantity: info.quantity,
@@ -114,21 +120,23 @@ export default function ScannerScreen() {
             categories: info.categories,
             source: info.source,
           }
-        : scan;
+        : stored;
       setScans((prev) =>
-        prev.map((s) => (s.timestamp === scan.timestamp ? updated : s))
+        prev.map((s) => (s.timestamp === stored.timestamp ? updated : s))
       );
-      // In den Speicher zurückschreiben, damit Name/Bild erhalten bleiben
-      const all = await loadScans();
-      const nextAll = all.map((s) =>
-        s.timestamp === scan.timestamp ? updated : s
-      );
-      await persistScans(nextAll);
+      await updateScan(stored.timestamp, {
+        name: updated.name,
+        brand: updated.brand,
+        quantity: updated.quantity,
+        imageUrl: updated.imageUrl,
+        categories: updated.categories,
+        source: updated.source,
+      });
 
       setStatus(info?.name ? `${info.name} ✓` : `#${code} – Produkt unbekannt`);
       if (info) {
         const suggested = suggestShelfLifeDays(info.categories) ?? FALLBACK_DAYS;
-        setPending({ ...updated, suggestedDays: suggested });
+        setPending({ ...updated, timestamp: stored.timestamp, suggestedDays: suggested });
         setSelectedDays(null);
       }
     },
@@ -305,6 +313,9 @@ export default function ScannerScreen() {
                   {[
                     item.brand,
                     item.quantity,
+                    item.scansCount && item.scansCount > 1
+                      ? `×${item.scansCount} gescannt`
+                      : null,
                     item.expiresAt !== undefined
                       ? `MHD ${formatDate(item.expiresAt)}`
                       : null,
@@ -454,6 +465,7 @@ export default function ScannerScreen() {
     const name = editName.trim() || undefined;
     const expiresAt = editHasDate ? editDate.getTime() : undefined;
     await updateScan(editing.timestamp, { name, expiresAt });
+    await scheduleMhdReminder(editing.timestamp);
     setEditing(null);
     setPending(null);
     refresh();

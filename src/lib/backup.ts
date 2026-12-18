@@ -61,8 +61,9 @@ export async function exportBestand(scans: Scan[]): Promise<void> {
   const payload = {
     kind: BESTAND_KIND,
     exportedAt: new Date().toISOString(),
-    // Bilder sind gerätespezifische Dateipfade → bewusst nicht exportieren
-    scans: scans.map(({ imageUrl, ...rest }) => rest),
+    // Bilder und Benachrichtigungs-IDs sind gerätespezifisch →
+    // bewusst nicht exportieren
+    scans: scans.map(({ imageUrl, reminderId, ...rest }) => rest),
   };
   await writeAndShare(
     payload,
@@ -96,7 +97,9 @@ export async function importBestand(): Promise<{
       skipped += 1;
       continue;
     }
-    existing.set(s.timestamp, s);
+    // Gerätespezifische Felder nicht mit importieren
+    const { reminderId, ...clean } = s;
+    existing.set(s.timestamp, clean);
     added += 1;
   }
   await persistScans([...existing.values()]);

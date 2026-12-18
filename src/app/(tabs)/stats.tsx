@@ -65,19 +65,21 @@ export default function StatsScreen() {
       </View>
 
       <Text style={styles.sectionTitle}>Top 5 – letzte 7 Tage</Text>
-      {stats.topWeek.length === 0 ? (
-        <Text style={styles.empty}>Diese Woche noch keine Scans.</Text>
-      ) : (
-        stats.topWeek.map((t, i) => (
-          <View key={t.name} style={styles.topRow}>
-            <Text style={styles.rank}>{i + 1}.</Text>
-            <Text style={styles.topName} numberOfLines={1}>
-              {t.name}
-            </Text>
-            <Text style={styles.count}>{t.count}×</Text>
-          </View>
-        ))
-      )}
+      <View style={styles.card}>
+        {stats.topWeek.length === 0 ? (
+          <Text style={styles.empty}>Diese Woche noch keine Scans.</Text>
+        ) : (
+          stats.topWeek.map((t, i) => (
+            <View key={t.name} style={styles.topRow}>
+              <Text style={styles.rank}>{i + 1}.</Text>
+              <Text style={styles.topName} numberOfLines={1}>
+                {t.name}
+              </Text>
+              <Text style={styles.count}>{t.count}×</Text>
+            </View>
+          ))
+        )}
+      </View>
       {stats.consumed.length > 0 && (
         <Text style={styles.footNote}>
           Insgesamt {stats.consumed.length} Produkt{stats.consumed.length === 1 ? "" : "e"} verbraucht.

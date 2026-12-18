@@ -26,6 +26,7 @@ import {
 import {
   clearScans,
   loadScans,
+  persistScans,
   removeScan,
   Scan,
   updateScan,
@@ -38,7 +39,12 @@ const SOON_DAYS = 7;
  * und Alles-Löschen. */
 export default function JournalListScreen() {
   const params = useLocalSearchParams<{ mode?: string }>();
-  const mode = params.mode === "soon" ? "soon" : "all";
+  const mode =
+    params.mode === "soon"
+      ? "soon"
+      : params.mode === "consumed"
+        ? "consumed"
+        : "all";
   const router = useRouter();
   const [scans, setScans] = useState<Scan[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -68,6 +74,11 @@ export default function JournalListScreen() {
             matches(s)
         )
         .sort((a, b) => (a.expiresAt ?? 0) - (b.expiresAt ?? 0));
+    }
+    if (mode === "consumed") {
+      return scans
+        .filter((s) => s.consumedAt && matches(s))
+        .sort((a, b) => (b.consumedAt ?? 0) - (a.consumedAt ?? 0));
     }
     const key = (s: Scan) =>
       s.expiresAt !== undefined ? daysUntil(s.expiresAt) : null;
@@ -166,7 +177,11 @@ export default function JournalListScreen() {
 
   const askMenu = () => {
     Alert.alert(
-      mode === "soon" ? "Läuft bald ab" : "Gesamter Bestand",
+      mode === "soon"
+        ? "Läuft bald ab"
+        : mode === "consumed"
+          ? "Verbrauchte"
+          : "Gesamter Bestand",
       undefined,
       [
         ...(mode === "all"
@@ -182,7 +197,12 @@ export default function JournalListScreen() {
             ]
           : []),
         {
-          text: mode === "soon" ? "🗑 Alles hier löschen" : "🗑 Bestand löschen",
+          text:
+            mode === "soon"
+              ? "🗑 Alles hier löschen"
+              : mode === "consumed"
+                ? "🗑 Verbrauchte löschen"
+                : "🗑 Bestand löschen",
           style: "destructive" as const,
           onPress: deleteAll,
         },
@@ -228,6 +248,9 @@ export default function JournalListScreen() {
           onPress: async () => {
             if (mode === "soon") {
               for (const it of items) await removeScan(it.timestamp);
+            } else if (mode === "consumed") {
+              const all = await loadScans();
+              await persistScans(all.filter((s) => !s.consumedAt));
             } else {
               await clearScans();
             }
@@ -243,18 +266,21 @@ export default function JournalListScreen() {
     const left = item.expiresAt ? daysUntil(item.expiresAt) : null;
     const badge = badgeInfo(left);
     const isSelected = selected.has(item.timestamp);
+    const consumed = mode === "consumed";
     return (
       <Pressable
         style={({ pressed }) => [
           styles.row,
-          isSelected && styles.rowSelected,
+          !consumed && isSelected && styles.rowSelected,
           pressed && styles.rowPressed,
         ]}
-        onPress={() => toggleSelect(item.timestamp)}
+        onPress={() => !consumed && toggleSelect(item.timestamp)}
       >
-        <View style={[styles.selectCircle, isSelected && styles.selectCircleOn]}>
-          {isSelected && <Text style={styles.selectCheck}>✓</Text>}
-        </View>
+        {!consumed && (
+          <View style={[styles.selectCircle, isSelected && styles.selectCircleOn]}>
+            {isSelected && <Text style={styles.selectCheck}>✓</Text>}
+          </View>
+        )}
         {item.imageUrl ? (
           <Pressable onPress={() => changeProductImage(item)}>
             <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
@@ -274,15 +300,20 @@ export default function JournalListScreen() {
             {[
               item.brand,
               item.quantity,
-              item.expiresAt !== undefined
-                ? `MHD ${formatDate(item.expiresAt)}`
+              item.scansCount && item.scansCount > 1
+                ? `×${item.scansCount} gescannt`
                 : null,
+              consumed && item.consumedAt !== undefined
+                ? `verbraucht am ${formatDate(item.consumedAt)}`
+                : item.expiresAt !== undefined
+                  ? `MHD ${formatDate(item.expiresAt)}`
+                  : null,
             ]
               .filter(Boolean)
               .join(" · ")}
           </Text>
         </View>
-        {badge && (
+        {badge && !consumed && (
           <View
             style={[
               styles.badge,
@@ -296,18 +327,30 @@ export default function JournalListScreen() {
             <Text style={styles.badgeText}>{badge.text}</Text>
           </View>
         )}
-        <Pressable
-          style={styles.editBtn}
-          onPress={(e) => {
-            e.stopPropagation();
-            router.push({
-              pathname: "/product-form",
-              params: { ts: String(item.timestamp) },
-            });
-          }}
-        >
-          <Text style={styles.editBtnText}>✏️</Text>
-        </Pressable>
+        {consumed ? (
+          <Pressable
+            style={styles.restoreBtn}
+            onPress={async () => {
+              await updateScan(item.timestamp, { consumedAt: undefined });
+              refresh();
+            }}
+          >
+            <Text style={styles.restoreBtnText}>↩ Rückgängig</Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            style={styles.editBtn}
+            onPress={(e) => {
+              e.stopPropagation();
+              router.push({
+                pathname: "/product-form",
+                params: { ts: String(item.timestamp) },
+              });
+            }}
+          >
+            <Text style={styles.editBtnText}>✏️</Text>
+          </Pressable>
+        )}
       </Pressable>
     );
   };
@@ -316,7 +359,12 @@ export default function JournalListScreen() {
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <Stack.Screen
         options={{
-          title: mode === "soon" ? "Läuft bald ab" : "Gesamter Bestand",
+          title:
+            mode === "soon"
+              ? "Läuft bald ab"
+              : mode === "consumed"
+                ? "Verbrauchte"
+                : "Gesamter Bestand",
           // Zerstörerische Aktionen liegen bewusst versteckt im "⋯"-Menü,
           // nicht als dauerhaft sichtbarer Button.
           headerRight: () => (
@@ -329,7 +377,9 @@ export default function JournalListScreen() {
       <Text style={styles.hint}>
         {mode === "soon"
           ? "Alle Produkte, die in den nächsten 7 Tagen ablaufen. Antippen zum Auswählen — unten Rezepte finden oder löschen. Alles löschen findest du oben unter „⋯“."
-          : "Dein gesamter Bestand. Antippen zum Auswählen — unten Rezepte finden oder löschen. Bestand löschen findest du oben unter „⋯“."}
+          : mode === "consumed"
+            ? "Bereits verbrauchte Produkte. „↩ Rückgängig“ nimmt sie wieder in den Bestand auf. Löschen findest du oben unter „⋯“."
+            : "Dein gesamter Bestand. Antippen zum Auswählen — unten Rezepte finden oder löschen. Bestand löschen findest du oben unter „⋯“."}
       </Text>
 
       <View style={styles.toolbar}>
@@ -356,13 +406,15 @@ export default function JournalListScreen() {
           <Text style={styles.empty}>
             {mode === "soon"
               ? "Nichts läuft in den nächsten 7 Tagen ab. 🎉"
-              : "Bestand leer — scanne etwas oder lege ein Produkt an."}
+              : mode === "consumed"
+                ? "Noch nichts verbraucht."
+                : "Bestand leer — scanne etwas oder lege ein Produkt an."}
           </Text>
         }
         contentContainerStyle={items.length === 0 ? styles.emptyList : undefined}
       />
 
-      {selected.size > 0 && (
+      {mode !== "consumed" && selected.size > 0 && (
         <View style={styles.bottomBar}>
           <Pressable
             style={styles.cookBtn}
@@ -414,6 +466,8 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 10.5, fontWeight: "800", color: "#6d5f4b" },
   editBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 8, marginLeft: 6 },
   editBtnText: { fontSize: 12 },
+  restoreBtn: { backgroundColor: "#e3efe6", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 10 },
+  restoreBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   bottomBar: { flexDirection: "row", gap: 8, paddingVertical: 10 },
   cookBtn: { flex: 1, backgroundColor: "#2f7d4f", borderRadius: 20, paddingVertical: 13, alignItems: "center" },
   cookBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },

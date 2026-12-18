@@ -3,6 +3,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 export type AppSettings = {
   /** Name des Nutzers — erscheint bei Exporten und als Urheber-Label. */
   name?: string;
+  /** MHD-Erinnerungen (lokale Benachrichtigung 2 Tage vor Ablauf) */
+  remindersEnabled?: boolean;
 };
 
 const KEY = "scan-journal:settings";

@@ -2,16 +2,19 @@ import Constants from "expo-constants";
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
+  Alert,
   Linking,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppSettings, loadSettings, saveSettings } from "../../lib/settings";
+import { setRemindersEnabled } from "../../lib/reminders";
 
 const HILFE: { titel: string; punkte: string[] }[] = [
   {
@@ -57,19 +60,38 @@ const HILFE: { titel: string; punkte: string[] }[] = [
 ];
 
 export default function SettingsScreen() {
-  const [name, setName] = useState("");
+  const [settings, setSettings] = useState<AppSettings>({});
   const [savedHint, setSavedHint] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      loadSettings().then((s) => setName(s.name ?? ""));
+      loadSettings().then(setSettings);
     }, []),
   );
 
-  const persist = (n: string) => {
-    const settings: AppSettings = { name: n.trim() || undefined };
-    saveSettings(settings);
-    setSavedHint(Boolean(n.trim()));
+  const name = settings.name ?? "";
+
+  const persist = () => {
+    const next: AppSettings = {
+      ...settings,
+      name: name.trim() || undefined,
+    };
+    saveSettings(next);
+    setSettings(next);
+    setSavedHint(Boolean(name.trim()));
+  };
+
+  const toggleReminders = async (on: boolean) => {
+    const ok = await setRemindersEnabled(on);
+    if (on && !ok) {
+      Alert.alert(
+        "Erinnerungen nicht verfügbar",
+        "MHD-Erinnerungen funktionieren in der installierten App (Development Build). In Expo Go sind Benachrichtigungen nicht verfügbar."
+      );
+      setSettings((s) => ({ ...s, remindersEnabled: false }));
+      return;
+    }
+    setSettings((s) => ({ ...s, remindersEnabled: ok ? on : false }));
   };
 
   const version = Constants.expoConfig?.version ?? "?";
@@ -83,9 +105,8 @@ export default function SettingsScreen() {
           <TextInput
             style={styles.input}
             value={name}
-            onChangeText={setName}
-            onEndEditing={(e) => persist(e.nativeEvent.text)}
-            onSubmitEditing={(e) => persist(e.nativeEvent.text)}
+            onChangeText={(t) => setSettings((s) => ({ ...s, name: t }))}
+            onEndEditing={persist}
             placeholder="z. B. Olaf"
             placeholderTextColor="#9a8b72"
             returnKeyType="done"
@@ -95,6 +116,26 @@ export default function SettingsScreen() {
             importiert, sieht „von {name.trim() || "…"}“ statt „eigen“.
             {savedHint ? " Gespeichert ✓" : ""}
           </Text>
+        </View>
+
+        <Text style={styles.sectionTitle}>Erinnerungen</Text>
+        <View style={styles.card}>
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>MHD-Erinnerungen</Text>
+              <Text style={styles.help}>
+                2 Tage vor Ablauf eines Produkts eine Benachrichtigung
+                erhalten. Funktioniert in der installierten App, nicht in
+                Expo Go.
+              </Text>
+            </View>
+            <Switch
+              value={settings.remindersEnabled === true}
+              onValueChange={toggleReminders}
+              trackColor={{ true: "#2f7d4f", false: "#d9c9a8" }}
+              thumbColor="#fffdf8"
+            />
+          </View>
         </View>
 
         <Text style={styles.sectionTitle}>Über die App</Text>
@@ -168,4 +209,5 @@ const styles = StyleSheet.create({
   metaLink: { color: "#2f7d4f", fontSize: 14, fontWeight: "700", textDecorationLine: "underline" },
   helpTitle: { color: "#3d3327", fontWeight: "800", fontSize: 14, marginBottom: 6 },
   helpBullet: { color: "#6d5f4b", fontSize: 13, lineHeight: 19, marginBottom: 4 },
+  switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
 });
