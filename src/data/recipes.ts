@@ -14,6 +14,9 @@ export type Recipe = {
   timeMin: number;
   /** Eigenes Foto (lokale Datei-URI) — ersetzt das Emoji als Icon. */
   imageUrl?: string;
+  /** Urheber (Name aus den Einstellungen des Teilers) — bei importierten
+   * Rezepten gesetzt, Anzeige als "von <Name>" statt "eigen". */
+  owner?: string;
   ingredients: RecipeIngredient[];
   steps: string[];
 };

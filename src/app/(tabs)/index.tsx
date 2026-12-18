@@ -235,6 +235,7 @@ export default function ScannerScreen() {
               value={selectedDays !== null ? new Date(addDays(selectedDays)) : new Date()}
               mode="date"
               display="default"
+              themeVariant="light"
               onChange={(_, d) => {
                 setShowPicker(false);
                 if (d) {
@@ -380,6 +381,7 @@ export default function ScannerScreen() {
                       value={editDate}
                       mode="date"
                       display="spinner"
+                      themeVariant="light"
                       onChange={(_, d) => d && setEditDate(d)}
                     />
                     <Pressable onPress={() => setEditHasDate(false)}>
@@ -402,6 +404,7 @@ export default function ScannerScreen() {
                       value={editDate}
                       mode="date"
                       display="default"
+              themeVariant="light"
                       onChange={(_, d) => {
                         setShowPicker(false);
                         if (d) {

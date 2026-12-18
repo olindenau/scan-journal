@@ -21,6 +21,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { Recipe } from "../data/recipes";
 import { checkIngredients } from "../lib/cook";
 import { recipeToQrPayload } from "../lib/recipeShare";
+import { shareRecipe } from "../lib/backup";
 import {
   deleteUserRecipe,
   loadLibrary,
@@ -28,6 +29,7 @@ import {
   upsertRecipe,
 } from "../lib/userRecipes";
 import { loadScans, Scan } from "../lib/storage";
+import { loadSettings } from "../lib/settings";
 
 export default function RecipeDetailScreen() {
   const router = useRouter();
@@ -36,17 +38,20 @@ export default function RecipeDetailScreen() {
   const [isUser, setIsUser] = useState(false);
   const [openScans, setOpenScans] = useState<Scan[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
+  const [myName, setMyName] = useState<string | undefined>(undefined);
 
   const load = useCallback(async () => {
     if (!params.id) return;
-    const [lib, user, scans] = await Promise.all([
+    const [lib, user, scans, settings] = await Promise.all([
       loadLibrary(),
       loadUserRecipes(),
       loadScans(),
+      loadSettings(),
     ]);
     setRecipe(lib.find((r) => r.id === params.id) ?? null);
     setIsUser(user.some((u) => u.id === params.id));
     setOpenScans(scans.filter((s) => !s.consumedAt));
+    setMyName(settings.name);
   }, [params.id]);
 
   useFocusEffect(
@@ -67,6 +72,30 @@ export default function RecipeDetailScreen() {
       matched,
     };
   }, [recipe, openScans]);
+
+  // Teilen-Menü: QR-Code für Scan-Journal-Nutzer, Datei über den
+  // System-Dialog (WhatsApp, Mail, …) für alle anderen Wege.
+  const askShare = () => {
+    if (!recipe) return;
+    Alert.alert("Rezept teilen", recipe.title, [
+      { text: "📱 QR-Code anzeigen", onPress: () => setShareOpen(true) },
+      {
+        text: "📤 Als Datei senden (WhatsApp, Mail …)",
+        onPress: async () => {
+          try {
+            await shareRecipe(recipe);
+          } catch (e) {
+            if (e instanceof Error && e.message === "abgebrochen") return;
+            Alert.alert(
+              "Fehler",
+              "Das Rezept konnte nicht geteilt werden. Bitte noch einmal versuchen."
+            );
+          }
+        },
+      },
+      { text: "Abbrechen", style: "cancel" as const },
+    ]);
+  };
 
   const confirmDelete = () => {
     if (!recipe) return;
@@ -186,11 +215,17 @@ export default function RecipeDetailScreen() {
                 Bestand
               </Text>
             </View>
-            {isUser && (
+            {(recipe.owner && recipe.owner !== myName) || isUser ? (
               <View style={[styles.chip, styles.chipUser]}>
-                <Text style={[styles.chipText, styles.chipTextUser]}>eigen</Text>
+                <Text style={[styles.chipText, styles.chipTextUser]}>
+                  {recipe.owner && recipe.owner !== myName
+                    ? `von ${recipe.owner}`
+                    : myName
+                      ? `von ${myName}`
+                      : "eigen"}
+                </Text>
               </View>
-            )}
+            ) : null}
           </View>
         </View>
 
@@ -229,8 +264,8 @@ export default function RecipeDetailScreen() {
         )}
 
         <View style={styles.buttonRow}>
-          <Pressable style={styles.primaryBtn} onPress={() => setShareOpen(true)}>
-            <Text style={styles.primaryBtnText}>📱 QR teilen</Text>
+          <Pressable style={styles.primaryBtn} onPress={askShare}>
+            <Text style={styles.primaryBtnText}>📤 Rezept teilen</Text>
           </Pressable>
           <Pressable
             style={styles.secondaryBtn}

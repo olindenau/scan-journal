@@ -4,9 +4,11 @@ import * as DocumentPicker from "expo-document-picker";
 import { loadScans, persistScans, Scan } from "./storage";
 import { Recipe } from "../data/recipes";
 import { upsertRecipe } from "./userRecipes";
+import { loadSettings } from "./settings";
 
 const BESTAND_KIND = "scan-journal-bestand-v1";
 const REZEPTE_KIND = "scan-journal-rezepte-v1";
+const REZEPT_EINZEL_KIND = "scan-journal-rezept-v1";
 
 const HINT_BILDER =
   "\n\nHinweis: Bilder werden nicht mit exportiert bzw. importiert — sie liegen gerätespezifisch im App-Verzeichnis.";
@@ -101,11 +103,23 @@ export async function importBestand(): Promise<{
   return { added, skipped };
 }
 
+function gültigesRezept(r: unknown): r is Recipe {
+  const x = r as Recipe;
+  return (
+    !!x &&
+    typeof x.id === "string" &&
+    typeof x.title === "string" &&
+    Array.isArray(x.ingredients)
+  );
+}
+
 /** ---------- Rezepte ---------- */
 
 export async function exportRezepte(library: Recipe[]): Promise<void> {
+  const { name } = await loadSettings();
   const payload = {
     kind: REZEPTE_KIND,
+    exportedBy: name ?? undefined,
     exportedAt: new Date().toISOString(),
     // Bilder sind gerätespezifische Dateipfade → bewusst nicht exportieren
     recipes: library.map(({ imageUrl, ...rest }) => rest),
@@ -117,30 +131,51 @@ export async function exportRezepte(library: Recipe[]): Promise<void> {
   );
 }
 
+/** Ein einzelnes Rezept über den System-Teilen-Dialog senden
+ * (WhatsApp, Mail, Dateien …). Empfänger importiert die Datei
+ * über "⋯ → Rezepte importieren". */
+export async function shareRecipe(recipe: Recipe): Promise<void> {
+  const { name } = await loadSettings();
+  const { imageUrl, ...rest } = recipe;
+  const payload = {
+    kind: REZEPT_EINZEL_KIND,
+    sharedBy: name ?? undefined,
+    sharedAt: new Date().toISOString(),
+    recipe: { ...rest, owner: name ?? undefined },
+  };
+  const safeTitle = recipe.title
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40) || "rezept";
+  await writeAndShare(
+    payload,
+    `scan-journal-rezept-${safeTitle}.json`,
+    "Rezept teilen"
+  );
+}
+
 export async function importRezepte(): Promise<{
   imported: number;
 }> {
   const data = await readPickedJson<{
     kind?: string;
-    recipes?: Recipe[];
+    recipes?: unknown[];
+    recipe?: unknown;
   }>(await pickJsonFile());
-  if (data?.kind !== REZEPTE_KIND || !Array.isArray(data.recipes)) {
-    throw new Error(
-      "Diese Datei ist kein Scan-Journal-Rezept-Export (oder ein älteres Format)."
-    );
-  }
-  let imported = 0;
-  for (const r of data.recipes) {
-    if (
-      !r ||
-      typeof r.id !== "string" ||
-      typeof r.title !== "string" ||
-      !Array.isArray(r.ingredients)
-    ) {
-      continue;
+  if (data?.kind === REZEPTE_KIND && Array.isArray(data.recipes)) {
+    let imported = 0;
+    for (const r of data.recipes) {
+      if (!gültigesRezept(r)) continue;
+      await upsertRecipe({ ...r, imageUrl: undefined });
+      imported += 1;
     }
-    await upsertRecipe({ ...r, imageUrl: undefined });
-    imported += 1;
+    return { imported };
   }
-  return { imported };
+  if (data?.kind === REZEPT_EINZEL_KIND && gültigesRezept(data.recipe)) {
+    await upsertRecipe({ ...data.recipe, imageUrl: undefined });
+    return { imported: 1 };
+  }
+  throw new Error(
+    "Diese Datei ist kein Scan-Journal-Rezept-Export (oder ein älteres Format)."
+  );
 }

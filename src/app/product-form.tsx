@@ -172,6 +172,7 @@ export default function ProductFormScreen() {
                 value={date}
                 mode="date"
                 display="spinner"
+                  themeVariant="light"
                 onChange={(_, d) => d && setDate(d)}
               />
             ) : (
@@ -180,6 +181,7 @@ export default function ProductFormScreen() {
                   value={date}
                   mode="date"
                   display="default"
+                  themeVariant="light"
                   onChange={(_, d) => {
                     setShowPicker(false);
                     if (d) setDate(d);

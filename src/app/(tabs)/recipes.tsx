@@ -22,6 +22,7 @@ import {
   importRezepte,
 } from "../../lib/backup";
 import { loadScans, Scan } from "../../lib/storage";
+import { loadSettings } from "../../lib/settings";
 
 export default function RecipesScreen() {
   const router = useRouter();
@@ -29,13 +30,15 @@ export default function RecipesScreen() {
   const [scans, setScans] = useState<Scan[]>([]);
   const [library, setLibrary] = useState<Recipe[]>([]);
   const [userIds, setUserIds] = useState<Set<string>>(new Set());
+  const [myName, setMyName] = useState<string | undefined>(undefined);
 
   const refresh = useCallback(() => {
-    Promise.all([loadScans(), loadLibrary(), loadUserRecipes()]).then(
-      ([s, lib, user]) => {
+    Promise.all([loadScans(), loadLibrary(), loadUserRecipes(), loadSettings()]).then(
+      ([s, lib, user, settings]) => {
         setScans(s);
         setLibrary(lib);
         setUserIds(new Set(user.map((u) => u.id)));
+        setMyName(settings.name);
       }
     );
   }, []);
@@ -199,7 +202,14 @@ export default function RecipesScreen() {
                   </Text>
                   <Text style={styles.libSub}>
                     {r.timeMin} Min · {r.ingredients.length} Zutaten
-                    {isUser ? " · eigen" : ""}
+                    {(() => {
+                      // Fremde Rezepte zeigen den Urheber, eigene meinen Namen
+                      // (oder "eigen", solange kein Name hinterlegt ist)
+                      if (r.owner && r.owner !== myName)
+                        return ` · von ${r.owner}`;
+                      if (isUser) return myName ? ` · von ${myName}` : " · eigen";
+                      return "";
+                    })()}
                   </Text>
                   {(() => {
                     const av = availability.get(r.id);
