@@ -1,6 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Image,
@@ -18,11 +18,14 @@ import {
   requestAndPickImage,
   storeImageCopy,
 } from "../lib/images";
-import { appendScan } from "../lib/storage";
+import { appendScan, loadScans, updateScan } from "../lib/storage";
 
-/** Produkt ohne Barcode manuell anlegen (z. B. lose Ware, Eigenkreationen). */
+/** Produkt ohne Barcode manuell anlegen — oder über die Parameter
+ * ts=<timestamp> ein vorhandenes Produkt bearbeiten. */
 export default function ProductFormScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ ts?: string }>();
+  const editTs = params.ts ? Number(params.ts) : null;
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [quantity, setQuantity] = useState("");
@@ -30,15 +33,39 @@ export default function ProductFormScreen() {
   const [hasDate, setHasDate] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageChanged, setImageChanged] = useState(false);
+
+  // Bearbeiten: vorhandenes Produkt in die Felder laden
+  useEffect(() => {
+    if (editTs === null || Number.isNaN(editTs)) return;
+    loadScans().then((scans) => {
+      const s = scans.find((x) => x.timestamp === editTs);
+      if (!s) return;
+      setName(s.name ?? "");
+      setBrand(s.brand ?? "");
+      setQuantity(s.quantity ?? "");
+      if (s.expiresAt !== undefined) {
+        setHasDate(true);
+        setDate(new Date(s.expiresAt));
+      }
+      setImageUrl(s.imageUrl ?? null);
+    });
+  }, [editTs]);
 
   const chooseImage = async (useCamera: boolean) => {
     const uri = await requestAndPickImage(useCamera);
     if (!uri) return;
     try {
-      const dest = await storeImageCopy(uri, "product-neu", imageUrl);
+      const dest = await storeImageCopy(
+        uri,
+        editTs !== null ? `product-${editTs}` : "product-neu",
+        imageUrl
+      );
       setImageUrl(dest);
+      setImageChanged(true);
     } catch {
       setImageUrl(uri);
+      setImageChanged(true);
     }
   };
 
@@ -48,21 +75,33 @@ export default function ProductFormScreen() {
       Alert.alert("Name fehlt", "Bitte gib dem Produkt einen Namen.");
       return;
     }
-    await appendScan({
-      code: "manuell",
+    const patch = {
       name: cleanName,
       brand: brand.trim() || undefined,
       quantity: quantity.trim() || undefined,
-      timestamp: Date.now(),
       expiresAt: hasDate ? date.getTime() : undefined,
-      imageUrl: imageUrl ?? undefined,
-    });
-    // Zurück zum Bestand
-    router.replace("/journal");
+      ...(imageChanged ? { imageUrl: imageUrl ?? undefined } : {}),
+    };
+    if (editTs !== null) {
+      await updateScan(editTs, patch);
+    } else {
+      await appendScan({
+        code: "manuell",
+        ...patch,
+        timestamp: Date.now(),
+      });
+    }
+    // Zurück zur Bestandsliste
+    router.back();
   };
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+      <Stack.Screen
+        options={{
+          title: editTs !== null ? "Produkt bearbeiten" : "Produkt anlegen",
+        }}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.label}>Name *</Text>
         <TextInput
@@ -113,6 +152,7 @@ export default function ProductFormScreen() {
                 onPress={async () => {
                   await deleteStoredImage(imageUrl);
                   setImageUrl(null);
+                  setImageChanged(true);
                 }}
               >
                 <Text style={styles.imgBtnClearText}>Bild entfernen</Text>
@@ -182,7 +222,9 @@ export default function ProductFormScreen() {
           style={[styles.saveBtn, !name.trim() && styles.saveBtnDisabled]}
           onPress={save}
         >
-          <Text style={styles.saveBtnText}>Zum Bestand hinzufügen</Text>
+          <Text style={styles.saveBtnText}>
+            {editTs !== null ? "Änderungen speichern" : "Zum Bestand hinzufügen"}
+          </Text>
         </Pressable>
         <Text style={styles.note}>
           Manuelle Produkte erscheinen wie gescannte im Bestand — für die

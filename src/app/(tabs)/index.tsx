@@ -203,33 +203,24 @@ export default function ScannerScreen() {
             MHD {pending.name ? `– ${pending.name}` : ""}:{" "}
             {selectedDays === null
               ? "nichts gewählt"
-              : `${formatDate(addDays(selectedDays))} (+${pending.suggestedDays >= 60 && selectedDays >= 60 ? Math.round(selectedDays / 30) + " Monate" : selectedDays + " Tage"})`}
+              : formatDate(addDays(selectedDays))}
           </Text>
+          {/* Ein einziger Button für das Datum — der Android-Dialog nimmt
+              die Eingabe ab, keine Quick-Buttons mehr, die aus dem Screen
+              hinauslaufen. */}
+          <Pressable
+            style={[styles.pendingBtn, styles.pendingBtnFull, selectedDays !== null && styles.pendingBtnActive]}
+            onPress={() => setShowPicker(true)}
+          >
+            <Text style={selectedDays !== null ? styles.pendingBtnPrimaryText : styles.pendingBtnText}>
+              {selectedDays === null
+                ? "📅 MHD wählen"
+                : `📅 ändern (${formatDate(addDays(selectedDays))})`}
+            </Text>
+          </Pressable>
           <View style={styles.pendingButtons}>
             <Pressable
-              style={styles.pendingBtn}
-              onPress={() => setSelectedDays((d) => Math.max((d ?? 0) - 30, 0))}
-            >
-              <Text style={styles.pendingBtnText}>−1 M</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.pendingBtn, selectedDays !== null && styles.pendingBtnActive]}
-              onPress={() => setSelectedDays((d) => (d ?? 0) + 30)}
-            >
-              <Text style={selectedDays !== null ? styles.pendingBtnPrimaryText : styles.pendingBtnText}>
-                {selectedDays !== null ? `+1 M · ${Math.round(selectedDays / 30)} M` : "+1 M"}
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.pendingBtn, selectedDays === pending.suggestedDays && styles.pendingBtnActive]}
-              onPress={() => setSelectedDays(pending.suggestedDays)}
-            >
-              <Text style={selectedDays === pending.suggestedDays ? styles.pendingBtnPrimaryText : styles.pendingBtnText}>
-                +{pending.suggestedDays} T
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.pendingBtn, styles.pendingBtnSpeichern, selectedDays === null && styles.pendingBtnDisabled]}
+              style={[styles.pendingBtn, styles.pendingBtnSpeichern, styles.pendingBtnFull, selectedDays === null && styles.pendingBtnDisabled]}
               disabled={selectedDays === null}
               onPress={() => setExpiry(pending.timestamp, selectedDays)}
             >
@@ -239,6 +230,26 @@ export default function ScannerScreen() {
               <Text style={styles.pendingBtnText}>Später</Text>
             </Pressable>
           </View>
+          {showPicker && (
+            <DateTimePicker
+              value={selectedDays !== null ? new Date(addDays(selectedDays)) : new Date()}
+              mode="date"
+              display="default"
+              onChange={(_, d) => {
+                setShowPicker(false);
+                if (d) {
+                  const day = 24 * 60 * 60 * 1000;
+                  const base = new Date();
+                  base.setHours(0, 0, 0, 0);
+                  const target = new Date(d);
+                  target.setHours(0, 0, 0, 0);
+                  setSelectedDays(
+                    Math.round((target.getTime() - base.getTime()) / day)
+                  );
+                }
+              }}
+            />
+          )}
         </View>
       )}
 
@@ -465,6 +476,7 @@ const styles = StyleSheet.create({
   pendingBar: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: "#f0e6d2", borderBottomWidth: 1, borderBottomColor: "#d9c9a8", borderStyle: "dashed" },
   pendingText: { color: "#b35c2e", fontSize: 12, fontWeight: "700" },
   pendingButtons: { flexDirection: "row", gap: 8, marginTop: 8 },
+  pendingBtnFull: { flex: 1, alignItems: "center", justifyContent: "center" },
   pendingBtn: { backgroundColor: "#fff", borderRadius: 20, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1.5, borderColor: "#d5e6d9" },
   pendingBtnActive: { backgroundColor: "#2f7d4f", borderColor: "#2f7d4f" },
   pendingBtnSpeichern: { backgroundColor: "#b35c2e", borderColor: "#b35c2e" },

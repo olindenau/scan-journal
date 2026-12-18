@@ -258,15 +258,29 @@ export default function JournalScreen() {
               </Text>
             </View>
           )}
-          <Pressable
-            style={styles.consumeBtn}
-            onPress={(e) => {
-              e.stopPropagation();
-              markConsumed(item);
-            }}
-          >
-            <Text style={styles.consumeBtnText}>Verbraucht</Text>
-          </Pressable>
+          <View style={styles.rowBtns}>
+            <Pressable
+              style={styles.editBtn}
+              onPress={(e) => {
+                e.stopPropagation();
+                router.push({
+                  pathname: "/product-form",
+                  params: { ts: String(item.timestamp) },
+                });
+              }}
+            >
+              <Text style={styles.editBtnText}>✏️</Text>
+            </Pressable>
+            <Pressable
+              style={styles.consumeBtn}
+              onPress={(e) => {
+                e.stopPropagation();
+                markConsumed(item);
+              }}
+            >
+              <Text style={styles.consumeBtnText}>Verbraucht</Text>
+            </Pressable>
+          </View>
         </View>
       </Pressable>
     );
@@ -469,6 +483,9 @@ const styles = StyleSheet.create({
   badgeTextGruen: { color: "#2f7d4f" },
   consumeBtn: { backgroundColor: "#e3efe6", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 10 },
   consumeBtnText: { color: "#2f7d4f", fontSize: 11, fontWeight: "800" },
+  rowBtns: { flexDirection: "row", gap: 6, alignItems: "center" },
+  editBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 8 },
+  editBtnText: { fontSize: 12 },
   cookBar: { flexDirection: "row", gap: 8, paddingVertical: 8 },
   cookBtn: { flex: 1, backgroundColor: "#2f7d4f", borderRadius: 20, paddingVertical: 12, alignItems: "center" },
   cookBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },

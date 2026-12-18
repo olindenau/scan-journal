@@ -1,9 +1,4 @@
-import {
-  useFocusEffect,
-  useLocalSearchParams,
-  useRouter,
-  Stack,
-} from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   Alert,
@@ -301,6 +296,18 @@ export default function JournalListScreen() {
             <Text style={styles.badgeText}>{badge.text}</Text>
           </View>
         )}
+        <Pressable
+          style={styles.editBtn}
+          onPress={(e) => {
+            e.stopPropagation();
+            router.push({
+              pathname: "/product-form",
+              params: { ts: String(item.timestamp) },
+            });
+          }}
+        >
+          <Text style={styles.editBtnText}>✏️</Text>
+        </Pressable>
       </Pressable>
     );
   };
@@ -405,6 +412,8 @@ const styles = StyleSheet.create({
   badgeGelb: { backgroundColor: "#f5e8c8" },
   badgeGruen: { backgroundColor: "#e3efe6" },
   badgeText: { fontSize: 10.5, fontWeight: "800", color: "#6d5f4b" },
+  editBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 8, marginLeft: 6 },
+  editBtnText: { fontSize: 12 },
   bottomBar: { flexDirection: "row", gap: 8, paddingVertical: 10 },
   cookBtn: { flex: 1, backgroundColor: "#2f7d4f", borderRadius: 20, paddingVertical: 13, alignItems: "center" },
   cookBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },
