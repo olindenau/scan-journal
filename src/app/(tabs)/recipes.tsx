@@ -17,6 +17,10 @@ import {
   loadLibrary,
   loadUserRecipes,
 } from "../../lib/userRecipes";
+import {
+  exportRezepte,
+  importRezepte,
+} from "../../lib/backup";
 import { loadScans, Scan } from "../../lib/storage";
 
 export default function RecipesScreen() {
@@ -51,6 +55,59 @@ export default function RecipesScreen() {
   }, [scans, params.ids]);
 
   const matches = useMemo(() => findRecipes(selected, library), [selected, library]);
+
+  // Rezepte exportieren/importieren — Bilder sind gerätespezifisch
+  // und werden bewusst nicht mit übertragen.
+  const doExportRezepte = async () => {
+    try {
+      await exportRezepte(library);
+    } catch (e) {
+      if (e instanceof Error && e.message === "abgebrochen") return;
+      Alert.alert(
+        "Fehler",
+        "Der Export konnte nicht erstellt werden. Bitte noch einmal versuchen."
+      );
+    }
+  };
+
+  const doImportRezepte = () => {
+    Alert.alert(
+      "Rezepte importieren",
+      "Rezepte aus einer Export-Datei werden ergänzt — Rezepte mit gleicher Kennung werden durch die importierte Version ersetzt.\n\nHinweis: Bilder werden nicht mit importiert.",
+      [
+        { text: "Abbrechen", style: "cancel" },
+        {
+          text: "Datei wählen",
+          onPress: async () => {
+            try {
+              const res = await importRezepte();
+              refresh();
+              Alert.alert(
+                "Import abgeschlossen",
+                `${res.imported} Rezept${res.imported === 1 ? "" : "e"} importiert.`
+              );
+            } catch (e) {
+              if (e instanceof Error && e.message === "abgebrochen") return;
+              Alert.alert(
+                "Import nicht möglich",
+                e instanceof Error && e.message
+                  ? e.message
+                  : "Die Datei konnte nicht gelesen werden."
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const askBackupMenu = () => {
+    Alert.alert("Rezepte", undefined, [
+      { text: "📤 Rezepte exportieren", onPress: doExportRezepte },
+      { text: "📥 Rezepte importieren", onPress: doImportRezepte },
+      { text: "Abbrechen", style: "cancel" as const },
+    ]);
+  };
 
   // Verfügbarkeit gegen den GESAMTEN Bestand (unabhängig von der Koch-Auswahl)
   const availability = useMemo(() => {
@@ -97,12 +154,20 @@ export default function RecipesScreen() {
 
         <View style={styles.libHead}>
           <Text style={styles.libTitle}>Alle Rezepte ({library.length})</Text>
-          <Pressable
-            style={styles.createBtn}
-            onPress={() => router.push("/recipe-form")}
-          >
-            <Text style={styles.createBtnText}>＋ Eigenes</Text>
-          </Pressable>
+          <View style={styles.libHeadActions}>
+            <Pressable
+              style={styles.menuBtn}
+              onPress={askBackupMenu}
+            >
+              <Text style={styles.menuBtnText}>⋯</Text>
+            </Pressable>
+            <Pressable
+              style={styles.createBtn}
+              onPress={() => router.push("/recipe-form")}
+            >
+              <Text style={styles.createBtnText}>＋ Eigenes</Text>
+            </Pressable>
+          </View>
         </View>
         <Text style={styles.libHint}>
           Antippen öffnet die Rezeptansicht — dort teilen (QR), bearbeiten oder
@@ -236,6 +301,9 @@ const styles = StyleSheet.create({
   libTitle: { color: "#3d3327", fontWeight: "800", fontSize: 16 },
   createBtn: { backgroundColor: "#2f7d4f", borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 },
   createBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  libHeadActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  menuBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
+  menuBtnText: { color: "#3d3327", fontSize: 16, fontWeight: "800" },
   libHint: { color: "#9a8b72", fontSize: 12, marginVertical: 8, lineHeight: 17 },
   libRow: { flexDirection: "row", alignItems: "center", backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", padding: 10, marginBottom: 8 },
   libEmoji: { fontSize: 20, marginRight: 8 },
