@@ -24,6 +24,10 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="recipe-detail" options={{ title: "Rezept" }} />
         <Stack.Screen
+          name="recipe-scan"
+          options={{ title: "Rezept scannen" }}
+        />
+        <Stack.Screen
           name="recipe-form"
           options={{ title: "Rezept bearbeiten" }}
         />

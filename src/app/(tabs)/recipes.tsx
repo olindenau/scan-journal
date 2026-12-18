@@ -177,6 +177,12 @@ export default function RecipesScreen() {
           <View style={styles.libHeadActions}>
             <Pressable
               style={styles.menuBtn}
+              onPress={() => router.push("/recipe-scan")}
+            >
+              <Text style={styles.menuBtnText}>📸</Text>
+            </Pressable>
+            <Pressable
+              style={styles.menuBtn}
               onPress={askBackupMenu}
             >
               <Text style={styles.menuBtnText}>⋯</Text>

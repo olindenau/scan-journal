@@ -15,6 +15,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { Recipe } from "../data/recipes";
 import { loadLibrary, upsertRecipe } from "../lib/userRecipes";
+import { clearOcrDraft, loadOcrDraft } from "../lib/ocr";
 
 type DraftIngredient = { name: string; keywords: string; grams: string };
 
@@ -22,7 +23,7 @@ const emptyDraft: DraftIngredient = { name: "", keywords: "", grams: "" };
 
 export default function RecipeFormScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string; ocr?: string }>();
   const [emoji, setEmoji] = useState("🍲");
   const [title, setTitle] = useState("");
   const [timeMin, setTimeMin] = useState("30");
@@ -53,6 +54,18 @@ export default function RecipeFormScreen() {
       setStepsText(r.steps.join("\n"));
     });
   }, [params.id]);
+
+  // OCR-Entwurf aus "Rezept scannen" übernehmen (neues Rezept)
+  useEffect(() => {
+    if (!params.ocr) return;
+    loadOcrDraft().then((d) => {
+      if (!d) return;
+      setTitle(d.title);
+      setIngredients(d.ingredients);
+      setStepsText(d.stepsText);
+      clearOcrDraft();
+    });
+  }, [params.ocr]);
 
   const updateIngredient = (i: number, patch: Partial<DraftIngredient>) =>
     setIngredients((prev) => prev.map((g, j) => (j === i ? { ...g, ...patch } : g)));
