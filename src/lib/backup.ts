@@ -33,17 +33,13 @@ function pickJsonFile() {
   });
 }
 
-/** Text aus einer gewählten Datei lesen. expo-file-systems
- * readAsStringAsync unterstützt keine content://-URIs (Android) — dafür
- * nutzt React Natives fetch, der beide Schemata versteht. */
+/** Text aus einer gewählten Datei lesen. Wir nutzen durchgängig
+ * React-Natives fetch: Er versteht file:// UND content:// (Android),
+ * während expo-file-system bei beidem unter Expo Go gerne ablehnt
+ * ("isn't readable" / "has been rejected"). */
 async function readUriText(uri: string): Promise<string> {
-  if (uri.startsWith("content://")) {
-    const res = await fetch(uri);
-    return res.text();
-  }
-  return FileSystem.readAsStringAsync(uri, {
-    encoding: FileSystem.EncodingType.UTF8,
-  });
+  const res = await fetch(uri);
+  return res.text();
 }
 
 async function readPickedJson<T>(result: {
