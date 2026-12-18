@@ -2,6 +2,8 @@ import Constants from "expo-constants";
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
+  Linking,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -105,6 +107,19 @@ export default function SettingsScreen() {
             <Text style={styles.metaLabel}>Version</Text>
             <Text style={styles.metaValue}>{version}</Text>
           </View>
+          <View style={styles.metaRow}>
+            <Text style={styles.metaLabel}>Entwickler</Text>
+            <Text style={styles.metaValue}>Olaf Lindenau</Text>
+          </View>
+          <Pressable
+            style={styles.metaRow}
+            onPress={() =>
+              Linking.openURL("mailto:olaflindenau@gmx.de?subject=Scan-Journal")
+            }
+          >
+            <Text style={styles.metaLabel}>Kontakt</Text>
+            <Text style={styles.metaLink}>olaflindenau@gmx.de ✉️</Text>
+          </Pressable>
         </View>
 
         <Text style={styles.sectionTitle}>Bedienungsanleitung</Text>
@@ -150,6 +165,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },
   metaLabel: { color: "#9a8b72", fontSize: 14 },
   metaValue: { color: "#3d3327", fontSize: 14, fontWeight: "700" },
+  metaLink: { color: "#2f7d4f", fontSize: 14, fontWeight: "700", textDecorationLine: "underline" },
   helpTitle: { color: "#3d3327", fontWeight: "800", fontSize: 14, marginBottom: 6 },
   helpBullet: { color: "#6d5f4b", fontSize: 13, lineHeight: 19, marginBottom: 4 },
 });

@@ -64,6 +64,7 @@ export default function TabsLayout() {
         name="settings"
         options={{
           title: "Einstellungen",
+          tabBarLabel: "Mehr",
           tabBarIcon: ({ color, size }: { color: any; size: number }) => (
             <Ionicons name="settings-outline" size={size} color={color} />
           ),
