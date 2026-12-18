@@ -33,6 +33,19 @@ function pickJsonFile() {
   });
 }
 
+/** Text aus einer gewählten Datei lesen. expo-file-systems
+ * readAsStringAsync unterstützt keine content://-URIs (Android) — dafür
+ * nutzt React Natives fetch, der beide Schemata versteht. */
+async function readUriText(uri: string): Promise<string> {
+  if (uri.startsWith("content://")) {
+    const res = await fetch(uri);
+    return res.text();
+  }
+  return FileSystem.readAsStringAsync(uri, {
+    encoding: FileSystem.EncodingType.UTF8,
+  });
+}
+
 async function readPickedJson<T>(result: {
   canceled: boolean;
   assets?: { uri: string; name?: string }[] | null;
@@ -40,10 +53,7 @@ async function readPickedJson<T>(result: {
   if (result.canceled || !result.assets?.[0]) {
     throw new Error("abgebrochen");
   }
-  const uri = result.assets[0].uri;
-  const raw = await FileSystem.readAsStringAsync(uri, {
-    encoding: FileSystem.EncodingType.UTF8,
-  });
+  const raw = await readUriText(result.assets[0].uri);
   return JSON.parse(raw) as T;
 }
 
