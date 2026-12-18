@@ -13,11 +13,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { badgeInfo } from "../../lib/badge";
 import { daysUntil, formatDate } from "../../lib/dates";
-import {
-  deleteStoredImage,
-  requestAndPickImage,
-  storeImageCopy,
-} from "../../lib/images";
 import { loadScans, updateScan, Scan } from "../../lib/storage";
 import { SORT_OPTIONS, SortMode, sortLabel } from "../../lib/sortOptions";
 import { showBestandBackupMenu } from "../../lib/backupMenu";
@@ -134,108 +129,85 @@ export default function JournalScreen() {
       refresh();
     });
 
-  // Eigenes Produktbild setzen — direkt aus der Bestandsliste heraus.
-  const setProductImage = async (item: Scan, useCamera: boolean) => {
-    const uri = await requestAndPickImage(useCamera);
-    if (!uri) return;
-    try {
-      const dest = await storeImageCopy(
-        uri,
-        `product-${item.timestamp}`,
-        item.imageUrl
-      );
-      await updateScan(item.timestamp, { imageUrl: dest });
-      refresh();
-    } catch {
-      Alert.alert("Fehler", "Das Bild konnte nicht gespeichert werden.");
-    }
-  };
-
-  const removeProductImage = async (item: Scan) => {
-    await deleteStoredImage(item.imageUrl);
-    await updateScan(item.timestamp, { imageUrl: undefined });
-    refresh();
-  };
-
-  const changeProductImage = (item: Scan) => {
-    Alert.alert("Produktbild ändern", item.name ?? `#${item.code}`, [
-      { text: "📷 Kamera", onPress: () => setProductImage(item, true) },
-      { text: "🖼 Galerie", onPress: () => setProductImage(item, false) },
-      ...(item.imageUrl
-        ? [
-            {
-              text: "Bild entfernen",
-              style: "destructive" as const,
-              onPress: () => removeProductImage(item),
-            },
-          ]
-        : []),
-      { text: "Abbrechen", style: "cancel" as const },
-    ]);
-  };
+  const openEdit = (item: Scan) =>
+    router.push({
+      pathname: "/product-form",
+      params: { ts: String(item.timestamp) },
+    });
 
   const renderOpenItem = (item: Scan) => {
     const left = item.expiresAt ? daysUntil(item.expiresAt) : null;
     const badge = badgeInfo(left);
     const isSelected = selected.has(item.timestamp);
     return (
-      <Pressable
+      <View
         key={String(item.timestamp)}
-        style={({ pressed }) => [
-          styles.row,
-          isSelected && styles.rowSelected,
-          pressed && styles.rowPressed,
-        ]}
-        onPress={() => toggleSelect(item.timestamp)}
-        onLongPress={() =>
-          Alert.alert("Scan löschen?", item.name ?? `#${item.code}`, [
-            { text: "Abbrechen", style: "cancel" },
-            {
-              text: "Löschen",
-              style: "destructive",
-              onPress: async () => {
-                const { removeScan } = await import("../../lib/storage");
-                await removeScan(item.timestamp);
-                refresh();
-              },
-            },
-          ])
-        }
+        style={[styles.row, isSelected && styles.rowSelected]}
       >
-        <View style={[styles.selectCircle, isSelected && styles.selectCircleOn]}>
-          {isSelected && <Text style={styles.selectCheck}>✓</Text>}
-        </View>
-        {item.imageUrl ? (
-          <Pressable onPress={() => changeProductImage(item)}>
+        {/* Auswählen bleibt separat (für „Rezepte finden“) */}
+        <Pressable style={styles.selectBtn} onPress={() => toggleSelect(item.timestamp)}>
+          <View style={[styles.selectCircle, isSelected && styles.selectCircleOn]}>
+            {isSelected && <Text style={styles.selectCheck}>✓</Text>}
+          </View>
+        </Pressable>
+        {/* Linke Seite: tippen = Bearbeiten, langes Drücken = Löschen */}
+        <Pressable
+          style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
+          onPress={() => openEdit(item)}
+          onLongPress={() =>
+            Alert.alert("Scan löschen?", item.name ?? `#${item.code}`, [
+              { text: "Abbrechen", style: "cancel" },
+              {
+                text: "Löschen",
+                style: "destructive",
+                onPress: async () => {
+                  const { removeScan } = await import("../../lib/storage");
+                  await removeScan(item.timestamp);
+                  refresh();
+                },
+              },
+            ])
+          }
+        >
+          {item.imageUrl ? (
             <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
-          </Pressable>
-        ) : (
-          <Pressable onPress={() => changeProductImage(item)}>
+          ) : (
             <View style={styles.thumbFallback}>
               <Text style={styles.thumbEmoji}>📦</Text>
             </View>
-          </Pressable>
-        )}
-        <View style={styles.itemInfo}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {item.name ?? `Unbekanntes Produkt #${item.code}`}
-          </Text>
-          <Text style={styles.rowSub} numberOfLines={1}>
-            {[
-              item.brand,
-              item.quantity,
-              item.scansCount && item.scansCount > 1
-                ? `×${item.scansCount} gescannt`
-                : null,
-              item.expiresAt !== undefined
-                ? `MHD ${formatDate(item.expiresAt)}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
-        </View>
-        <View style={styles.itemRight}>
+          )}
+          <View style={styles.itemInfo}>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {item.name ?? `Unbekanntes Produkt #${item.code}`}
+            </Text>
+            <Text style={styles.rowSub} numberOfLines={1}>
+              {[
+                item.brand,
+                item.quantity,
+                item.scansCount && item.scansCount > 1
+                  ? `×${item.scansCount} gescannt`
+                  : null,
+                item.expiresAt !== undefined
+                  ? `MHD ${formatDate(item.expiresAt)}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          </View>
+          <View style={styles.editBtn}>
+            <Text style={styles.editBtnText}>✏️</Text>
+          </View>
+        </Pressable>
+        <View style={styles.divider} />
+        {/* Rechte Seite (dezent grün): tippen = als verbraucht markieren */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.rowAction,
+            pressed && styles.rowActionPressed,
+          ]}
+          onPress={() => markConsumed(item)}
+        >
           {badge && (
             <View
               style={[
@@ -261,31 +233,9 @@ export default function JournalScreen() {
               </Text>
             </View>
           )}
-          <View style={styles.rowBtns}>
-            <Pressable
-              style={styles.editBtn}
-              onPress={(e) => {
-                e.stopPropagation();
-                router.push({
-                  pathname: "/product-form",
-                  params: { ts: String(item.timestamp) },
-                });
-              }}
-            >
-              <Text style={styles.editBtnText}>✏️</Text>
-            </Pressable>
-            <Pressable
-              style={styles.consumeBtn}
-              onPress={(e) => {
-                e.stopPropagation();
-                markConsumed(item);
-              }}
-            >
-              <Text style={styles.consumeBtnText}>Verbraucht</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Pressable>
+          <Text style={styles.consumeBtnText}>✓ Verbraucht</Text>
+        </Pressable>
+      </View>
     );
   };
 
@@ -496,9 +446,14 @@ const styles = StyleSheet.create({
   emptyActions: { flexDirection: "row", gap: 8, marginTop: 4 },
   seeAllBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingVertical: 9, alignItems: "center", marginBottom: 8 },
   seeAllText: { color: "#2f7d4f", fontSize: 13, fontWeight: "800" },
-  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8 },
+  row: { flexDirection: "row", alignItems: "stretch", backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8, overflow: "hidden" },
   rowSelected: { borderColor: "#2f7d4f", borderWidth: 2, backgroundColor: "#eef7f0" },
   rowPressed: { backgroundColor: "#f3ead9" },
+  selectBtn: { justifyContent: "center", paddingLeft: 10 },
+  rowMain: { flex: 1, flexDirection: "row", alignItems: "center", paddingVertical: 10 },
+  divider: { width: 1, backgroundColor: "#ece2cf", alignSelf: "stretch" },
+  rowAction: { backgroundColor: "#eef5ee", justifyContent: "center", alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, gap: 4, minWidth: 88 },
+  rowActionPressed: { backgroundColor: "#dcebe0" },
   selectCircle: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: "#d9c9a8", marginRight: 8, alignItems: "center", justifyContent: "center" },
   selectCircleOn: { backgroundColor: "#2f7d4f", borderColor: "#2f7d4f" },
   selectCheck: { color: "#fff", fontSize: 13, fontWeight: "900" },
@@ -520,8 +475,8 @@ const styles = StyleSheet.create({
   consumeBtn: { backgroundColor: "#e3efe6", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 10 },
   consumeBtnText: { color: "#2f7d4f", fontSize: 11, fontWeight: "800" },
   rowBtns: { flexDirection: "row", gap: 6, alignItems: "center" },
-  editBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 8 },
-  editBtnText: { fontSize: 12 },
+  editBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 12, paddingVertical: 6, paddingHorizontal: 8, marginRight: 10 },
+  editBtnText: { fontSize: 18 },
   cookBar: { flexDirection: "row", gap: 8, paddingVertical: 8 },
   cookBtn: { flex: 1, backgroundColor: "#2f7d4f", borderRadius: 20, paddingVertical: 12, alignItems: "center" },
   cookBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },
