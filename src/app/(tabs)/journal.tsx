@@ -2,9 +2,9 @@ import { useRouter, useFocusEffect } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
   Alert,
-  FlatList,
   Image,
   Pressable,
+  SectionList,
   StyleSheet,
   Text,
   TextInput,
@@ -271,88 +271,124 @@ export default function JournalScreen() {
     );
   };
 
+  // Eine Zeile der durchgängigen Liste: Entweder ein Produkt oder ein
+  // "Alle anzeigen"-Einstieg in die Vollbild-Liste.
+  type Row =
+    | { kind: "scan"; scan: Scan }
+    | { kind: "seeAll"; target: "soon" | "all"; count: number };
+
+  const sections = useMemo(() => {
+    const rows: Row[] = [];
+    if (view.soon.length > 0) {
+      for (const s of view.soon.slice(0, PREVIEW_COUNT))
+        rows.push({ kind: "scan", scan: s });
+      if (view.soon.length > PREVIEW_COUNT)
+        rows.push({
+          kind: "seeAll",
+          target: "soon",
+          count: view.soon.length,
+        });
+    }
+    const bestandRows: Row[] = (query.trim()
+      ? sortedOpen
+      : sortedOpen.slice(0, PREVIEW_COUNT)
+    ).map((s) => ({ kind: "scan", scan: s }));
+    if (query.trim() === "" && sortedOpen.length > PREVIEW_COUNT)
+      bestandRows.push({
+        kind: "seeAll",
+        target: "all",
+        count: sortedOpen.length,
+      });
+    return [
+      { key: "soon", data: rows },
+      { key: "bestand", data: bestandRows },
+    ];
+  }, [view.soon, sortedOpen, query]);
+
+  const renderRow = ({ item }: { item: Row }) => {
+    if (item.kind === "scan") return renderOpenItem(item.scan);
+    return (
+      <Pressable
+        style={styles.seeAllBtn}
+        onPress={() =>
+          router.push({
+            pathname: "/journal-list",
+            params: { mode: item.target },
+          })
+        }
+      >
+        <Text style={styles.seeAllText}>
+          Alle anzeigen ({item.count}) →
+        </Text>
+      </Pressable>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
-      <View style={styles.statsCard}>
-        <Text style={styles.statsLabel}>
-          Bestand: {view.open.length} offen · {view.consumed.length} verbraucht
-        </Text>
-        <Text style={styles.statsValue}>
-          {view.rate === null
-            ? "Noch keine Scans"
-            : `Erkennungsrate: ${view.rate} %`}
-        </Text>
-      </View>
-
-      {view.soon.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>
-            Läuft bald ab ({view.soon.length})
-          </Text>
-          {view.soon.slice(0, PREVIEW_COUNT).map((s) => renderOpenItem(s))}
-          {view.soon.length > PREVIEW_COUNT && (
-            <Pressable
-              style={styles.seeAllBtn}
-              onPress={() =>
-                router.push({ pathname: "/journal-list", params: { mode: "soon" } })
-              }
-            >
-              <Text style={styles.seeAllText}>
-                Alle anzeigen ({view.soon.length}) →
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) =>
+          item.kind === "scan"
+            ? String(item.scan.timestamp)
+            : `seeAll-${item.target}`
+        }
+        renderItem={renderRow}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <View style={styles.statsCard}>
+            <Text style={styles.statsLabel}>
+              Bestand: {view.open.length} offen · {view.consumed.length}{" "}
+              verbraucht
+            </Text>
+            <Text style={styles.statsValue}>
+              {view.rate === null
+                ? "Noch keine Scans"
+                : `Erkennungsrate: ${view.rate} %`}
+            </Text>
+          </View>
+        }
+        renderSectionHeader={({ section }) =>
+          section.key === "soon" ? (
+            <Text style={styles.sectionTitle}>
+              Läuft bald ab ({view.soon.length})
+            </Text>
+          ) : (
+            <View>
+              <Text style={styles.sectionTitle}>
+                Bestand ({view.open.length})
               </Text>
-            </Pressable>
-          )}
-        </>
-      )}
-
-      <View style={styles.sectionRow}>
-        <Text style={styles.sectionTitle}>Bestand ({view.open.length})</Text>
-        <View style={styles.sectionActions}>
-          <Pressable style={styles.sortBtn} onPress={askSortMode}>
-            <Text style={styles.sortBtnText}>⇅ {sortLabel(sortMode)}</Text>
-          </Pressable>
-          <Pressable
-            style={styles.addBtn}
-            onPress={() => router.push("/product-form")}
-          >
-            <Text style={styles.addBtnText}>＋ Produkt</Text>
-          </Pressable>
-        </View>
-      </View>
-      {view.open.length > 5 && (
-        <TextInput
-          style={styles.searchInput}
-          value={query}
-          onChangeText={setQuery}
-          placeholder="🔍 Bestand durchsuchen (Name, Marke …)"
-          placeholderTextColor="#9a8b72"
-          autoCorrect={false}
-        />
-      )}
-      <FlatList
-        data={query.trim() ? sortedOpen : sortedOpen.slice(0, PREVIEW_COUNT)}
-        keyExtractor={(item) => String(item.timestamp)}
+              <View style={styles.sectionActions}>
+                <Pressable style={styles.sortBtn} onPress={askSortMode}>
+                  <Text style={styles.sortBtnText}>
+                    ⇅ {sortLabel(sortMode)}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={styles.addBtn}
+                  onPress={() => router.push("/product-form")}
+                >
+                  <Text style={styles.addBtnText}>＋ Produkt</Text>
+                </Pressable>
+              </View>
+              {view.open.length > 5 && (
+                <TextInput
+                  style={styles.searchInput}
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="🔍 Bestand durchsuchen (Name, Marke …)"
+                  placeholderTextColor="#9a8b72"
+                  autoCorrect={false}
+                />
+              )}
+            </View>
+          )
+        }
         ListEmptyComponent={
           <Text style={styles.empty}>
             Bestand leer – scanne etwas, oder alles ist verbraucht. 🎉
           </Text>
-        }
-        renderItem={({ item }) => renderOpenItem(item)}
-        ListFooterComponent={
-          query.trim() === "" && sortedOpen.length > PREVIEW_COUNT ? (
-            <Pressable
-              style={styles.seeAllBtn}
-              onPress={() =>
-                router.push({ pathname: "/journal-list", params: { mode: "all" } })
-              }
-            >
-              <Text style={styles.seeAllText}>
-                Alle anzeigen ({sortedOpen.length}) →
-              </Text>
-            </Pressable>
-          ) : (
-            <View />
-          )
         }
       />
 
@@ -385,6 +421,7 @@ export default function JournalScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#faf5ec", paddingHorizontal: 16 },
+  listContent: { paddingBottom: 8 },
   statsCard: { backgroundColor: "#fffdf8", borderRadius: 16, padding: 14, marginTop: 8, borderWidth: 1, borderColor: "#ece2cf" },
   statsLabel: { color: "#9a8b72", fontSize: 13 },
   statsValue: { color: "#2f7d4f", fontSize: 17, fontWeight: "800", marginTop: 4 },
@@ -393,7 +430,7 @@ const styles = StyleSheet.create({
   sectionActions: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 },
   addBtn: { backgroundColor: "#2f7d4f", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
   addBtnText: { color: "#fff", fontSize: 12, fontWeight: "800" },
-  sortBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, marginTop: 14 },
+  sortBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
   sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   searchInput: { backgroundColor: "#fffdf8", color: "#3d3327", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, marginTop: 8 },
   empty: { color: "#9a8b72", marginTop: 8, marginBottom: 8 },
