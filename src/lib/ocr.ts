@@ -40,9 +40,20 @@ export function parseRecipeText(text: string): OcrDraft {
     .map((l) => l.trim())
     .filter(Boolean);
 
+  // Mengen mit Gramm-Umwandlung: g/gram/kg/ml/l
   const gramRe =
     /^(\d+(?:[.,]\d+)?)\s*(g|gram|kg|ml|l)\b\.?\s*[:\-]?\s*(.+)$/i;
+  // Mengen mit anderen Einheiten (EL, TL, Prise, Stück …) — Zutat wird
+  // erkannt, Gramm muss im Formular ergänzt werden
+  const otherUnitRe =
+    /^(\d+(?:[.,]\d+)?)\s*(el|tl|prise|stück|st|dose|bund)\b\.?\s*[:\-]?\s*(.+)$/i;
+  // Umgekehrtes Format: "Mehl 200 g"
+  const reverseRe =
+    /^(.+?)\s*[:,\-]?\s*(\d+(?:[.,]\d+)?)\s*(g|gram|kg|ml|l)\b\.?$/i;
   const bulletRe = /^[-•*–]\s*(.+)$/;
+
+  const toGrams = (amount: number, unit: string): number =>
+    unit === "kg" || unit === "l" ? amount * 1000 : amount;
 
   const ingredients: OcrIngredient[] = [];
   const stepLines: string[] = [];
@@ -52,14 +63,39 @@ export function parseRecipeText(text: string): OcrDraft {
     const gramMatch = line.match(gramRe);
     if (gramMatch) {
       const amount = parseFloat(gramMatch[1].replace(",", "."));
-      const unit = gramMatch[2].toLowerCase();
-      const grams =
-        unit === "kg" || unit === "l" ? amount * 1000 : amount;
       const name = gramMatch[3].trim();
       if (name) {
-        ingredients.push({ name, keywords: "", grams: String(Math.round(grams)) });
+        ingredients.push({
+          name,
+          keywords: "",
+          grams: String(Math.round(toGrams(amount, gramMatch[2].toLowerCase()))),
+        });
         return;
       }
+    }
+    const reverseMatch = line.match(reverseRe);
+    if (reverseMatch) {
+      const name = reverseMatch[1].trim();
+      const amount = parseFloat(reverseMatch[2].replace(",", "."));
+      if (name) {
+        ingredients.push({
+          name,
+          keywords: "",
+          grams: String(
+            Math.round(toGrams(amount, reverseMatch[3].toLowerCase()))
+          ),
+        });
+        return;
+      }
+    }
+    const otherMatch = line.match(otherUnitRe);
+    if (otherMatch && otherMatch[3].trim()) {
+      ingredients.push({
+        name: otherMatch[3].trim(),
+        keywords: "",
+        grams: "",
+      });
+      return;
     }
     const bulletMatch = line.match(bulletRe);
     if (bulletMatch && bulletMatch[1].trim()) {

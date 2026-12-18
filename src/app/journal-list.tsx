@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { badgeInfo } from "../lib/badge";
 import { daysUntil, formatDate } from "../lib/dates";
 import { SORT_OPTIONS, SortMode, sortLabel } from "../lib/sortOptions";
+import { SortPicker } from "../components/SortPicker";
 import {
   doExportBestand,
   showImportBestand,
@@ -108,19 +109,7 @@ export default function JournalListScreen() {
       .sort(cmp);
   }, [scans, mode, sortMode, query]);
 
-  const askSortMode = () => {
-    Alert.alert(
-      "Sortieren",
-      undefined,
-      [
-        ...SORT_OPTIONS.map((o) => ({
-          text: `${sortMode === o.key ? "✓ " : ""}${o.label}`,
-          onPress: () => setSortMode(o.key),
-        })),
-        { text: "Abbrechen", style: "cancel" as const },
-      ]
-    );
-  };
+  const [sortOpen, setSortOpen] = useState(false);
 
   const toggleSelect = (ts: number) =>
     setSelected((prev) => {
@@ -161,7 +150,12 @@ export default function JournalListScreen() {
           style: "destructive" as const,
           onPress: deleteAll,
         },
-        { text: "Abbrechen", style: "cancel" as const },
+        // Android.Alert zeigt maximal 3 Buttons — bei "all" wäre
+        // "Abbrechen" der vierte und würde verloren gehen. Dort lässt
+        // sich der Dialog über Zurück/Tipp außerhalb schließen.
+        ...(mode === "all"
+          ? []
+          : [{ text: "Abbrechen", style: "cancel" as const }]),
       ]
     );
   };
@@ -373,7 +367,7 @@ export default function JournalListScreen() {
           autoCorrect={false}
         />
         {mode === "all" && (
-          <Pressable style={styles.sortBtn} onPress={askSortMode}>
+          <Pressable style={styles.sortBtn} onPress={() => setSortOpen(true)}>
             <Text style={styles.sortBtnText}>⇅ {sortLabel(sortMode)}</Text>
           </Pressable>
         )}
@@ -415,6 +409,12 @@ export default function JournalListScreen() {
           </Pressable>
         </View>
       )}
+      <SortPicker
+        visible={sortOpen}
+        current={sortMode}
+        onSelect={setSortMode}
+        onClose={() => setSortOpen(false)}
+      />
     </SafeAreaView>
   );
 }

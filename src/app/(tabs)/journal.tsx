@@ -15,6 +15,7 @@ import { badgeInfo } from "../../lib/badge";
 import { daysUntil, formatDate } from "../../lib/dates";
 import { loadScans, updateScan, Scan } from "../../lib/storage";
 import { SORT_OPTIONS, SortMode, sortLabel } from "../../lib/sortOptions";
+import { SortPicker } from "../../components/SortPicker";
 import { showBestandBackupMenu } from "../../lib/backupMenu";
 
 const SOON_DAYS = 7;
@@ -97,19 +98,7 @@ export default function JournalScreen() {
     });
   }, [view.open, sortMode, query]);
 
-  const askSortMode = () => {
-    Alert.alert(
-      "Sortieren",
-      undefined,
-      [
-        ...SORT_OPTIONS.map((o) => ({
-          text: `${sortMode === o.key ? "✓ " : ""}${o.label}`,
-          onPress: () => setSortMode(o.key),
-        })),
-        { text: "Abbrechen", style: "cancel" as const },
-      ]
-    );
-  };
+  const [sortOpen, setSortOpen] = useState(false);
 
   const toggleSelect = (ts: number) =>
     setSelected((prev) => {
@@ -342,7 +331,7 @@ export default function JournalScreen() {
                 Bestand ({view.open.length})
               </Text>
               <View style={styles.sectionActions}>
-                <Pressable style={styles.sortBtn} onPress={askSortMode}>
+                <Pressable style={styles.sortBtn} onPress={() => setSortOpen(true)}>
                   <Text style={styles.sortBtnText}>
                     ⇅ {sortLabel(sortMode)}
                   </Text>
@@ -420,6 +409,12 @@ export default function JournalScreen() {
           </Pressable>
         </View>
       )}
+      <SortPicker
+        visible={sortOpen}
+        current={sortMode}
+        onSelect={setSortMode}
+        onClose={() => setSortOpen(false)}
+      />
     </SafeAreaView>
   );
 }
