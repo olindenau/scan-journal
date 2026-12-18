@@ -13,11 +13,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { badgeInfo } from "../lib/badge";
 import { daysUntil, formatDate } from "../lib/dates";
-import {
-  deleteStoredImage,
-  requestAndPickImage,
-  storeImageCopy,
-} from "../lib/images";
 import { SORT_OPTIONS, SortMode, sortLabel } from "../lib/sortOptions";
 import {
   doExportBestand,
@@ -135,46 +130,6 @@ export default function JournalListScreen() {
       return next;
     });
 
-  // Produktbild direkt hier ändern (wie in der Bestands-Übersicht)
-  const setProductImage = async (item: Scan, useCamera: boolean) => {
-    const uri = await requestAndPickImage(useCamera);
-    if (!uri) return;
-    try {
-      const dest = await storeImageCopy(
-        uri,
-        `product-${item.timestamp}`,
-        item.imageUrl
-      );
-      await updateScan(item.timestamp, { imageUrl: dest });
-      refresh();
-    } catch {
-      Alert.alert("Fehler", "Das Bild konnte nicht gespeichert werden.");
-    }
-  };
-
-  const removeProductImage = async (item: Scan) => {
-    await deleteStoredImage(item.imageUrl);
-    await updateScan(item.timestamp, { imageUrl: undefined });
-    refresh();
-  };
-
-  const changeProductImage = (item: Scan) => {
-    Alert.alert("Produktbild ändern", item.name ?? `#${item.code}`, [
-      { text: "📷 Kamera", onPress: () => setProductImage(item, true) },
-      { text: "🖼 Galerie", onPress: () => setProductImage(item, false) },
-      ...(item.imageUrl
-        ? [
-            {
-              text: "Bild entfernen",
-              style: "destructive" as const,
-              onPress: () => removeProductImage(item),
-            },
-          ]
-        : []),
-      { text: "Abbrechen", style: "cancel" as const },
-    ]);
-  };
-
   const askMenu = () => {
     Alert.alert(
       mode === "soon"
@@ -267,31 +222,53 @@ export default function JournalListScreen() {
     const badge = badgeInfo(left);
     const isSelected = selected.has(item.timestamp);
     const consumed = mode === "consumed";
+    const openEdit = () =>
+      router.push({
+        pathname: "/product-form",
+        params: { ts: String(item.timestamp) },
+      });
+    const confirmDelete = () =>
+      Alert.alert("Produkt löschen?", item.name ?? `#${item.code}`, [
+        { text: "Abbrechen", style: "cancel" },
+        {
+          text: "Löschen",
+          style: "destructive",
+          onPress: async () => {
+            await removeScan(item.timestamp);
+            refresh();
+          },
+        },
+      ]);
+    const markConsumed = async () => {
+      await updateScan(item.timestamp, { consumedAt: Date.now() });
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(item.timestamp);
+        return next;
+      });
+      refresh();
+    };
     return (
-      <Pressable
-        style={({ pressed }) => [
-          styles.row,
-          !consumed && isSelected && styles.rowSelected,
-          pressed && styles.rowPressed,
-        ]}
-        onPress={() => !consumed && toggleSelect(item.timestamp)}
-      >
+      <View style={[styles.row, !consumed && isSelected && styles.rowSelected]}>
         {!consumed && (
-          <View style={[styles.selectCircle, isSelected && styles.selectCircleOn]}>
-            {isSelected && <Text style={styles.selectCheck}>✓</Text>}
-          </View>
-        )}
-        {item.imageUrl ? (
-          <Pressable onPress={() => changeProductImage(item)}>
-            <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
-          </Pressable>
-        ) : (
-          <Pressable onPress={() => changeProductImage(item)}>
-            <View style={styles.thumbFallback}>
-              <Text style={styles.thumbEmoji}>📦</Text>
+          <Pressable style={styles.selectBtn} onPress={() => toggleSelect(item.timestamp)}>
+            <View style={[styles.selectCircle, isSelected && styles.selectCircleOn]}>
+              {isSelected && <Text style={styles.selectCheck}>✓</Text>}
             </View>
           </Pressable>
         )}
+        <Pressable
+          style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
+          onPress={openEdit}
+          onLongPress={confirmDelete}
+        >
+          {item.imageUrl ? (
+            <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
+          ) : (
+            <View style={styles.thumbFallback}>
+              <Text style={styles.thumbEmoji}>📦</Text>
+            </View>
+          )}
         <View style={styles.itemInfo}>
           <Text style={styles.rowTitle} numberOfLines={1}>
             {item.name ?? `Unbekanntes Produkt #${item.code}`}
@@ -313,23 +290,16 @@ export default function JournalListScreen() {
               .join(" · ")}
           </Text>
         </View>
-        {badge && !consumed && (
-          <View
-            style={[
-              styles.badge,
-              badge.style === "rot"
-                ? styles.badgeRot
-                : badge.style === "gelb"
-                  ? styles.badgeGelb
-                  : styles.badgeGruen,
-            ]}
-          >
-            <Text style={styles.badgeText}>{badge.text}</Text>
-          </View>
-        )}
+          {!consumed && (
+            <View style={styles.editBtn}>
+              <Text style={styles.editBtnText}>✏️</Text>
+            </View>
+          )}
+        </Pressable>
+        <View style={styles.divider} />
         {consumed ? (
           <Pressable
-            style={styles.restoreBtn}
+            style={styles.rowAction}
             onPress={async () => {
               await updateScan(item.timestamp, { consumedAt: undefined });
               refresh();
@@ -339,19 +309,30 @@ export default function JournalListScreen() {
           </Pressable>
         ) : (
           <Pressable
-            style={styles.editBtn}
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({
-                pathname: "/product-form",
-                params: { ts: String(item.timestamp) },
-              });
-            }}
+            style={({ pressed }) => [
+              styles.rowAction,
+              pressed && styles.rowActionPressed,
+            ]}
+            onPress={markConsumed}
           >
-            <Text style={styles.editBtnText}>✏️</Text>
+            {badge && (
+              <View
+                style={[
+                  styles.badge,
+                  badge.style === "rot"
+                    ? styles.badgeRot
+                    : badge.style === "gelb"
+                      ? styles.badgeGelb
+                      : styles.badgeGruen,
+                ]}
+              >
+                <Text style={styles.badgeText}>{badge.text}</Text>
+              </View>
+            )}
+            <Text style={styles.consumeBtnText}>✓ Verbraucht</Text>
           </Pressable>
         )}
-      </Pressable>
+      </View>
     );
   };
 
@@ -447,9 +428,14 @@ const styles = StyleSheet.create({
   sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   empty: { color: "#9a8b72", textAlign: "center", marginTop: 24 },
   emptyList: { flexGrow: 1, justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 10, backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8 },
+  row: { flexDirection: "row", alignItems: "stretch", backgroundColor: "#fffdf8", borderRadius: 14, borderWidth: 1, borderColor: "#ece2cf", marginBottom: 8, overflow: "hidden" },
   rowSelected: { borderColor: "#b3401e", borderWidth: 2, backgroundColor: "#fbeee8" },
   rowPressed: { backgroundColor: "#f3ead9" },
+  selectBtn: { justifyContent: "center", paddingLeft: 10 },
+  rowMain: { flex: 1, flexDirection: "row", alignItems: "center", paddingVertical: 10 },
+  divider: { width: 1, backgroundColor: "#ece2cf", alignSelf: "stretch" },
+  rowAction: { backgroundColor: "#eef5ee", justifyContent: "center", alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, gap: 4, minWidth: 88 },
+  rowActionPressed: { backgroundColor: "#dcebe0" },
   selectCircle: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: "#d9c9a8", marginRight: 8, alignItems: "center", justifyContent: "center" },
   selectCircleOn: { backgroundColor: "#b3401e", borderColor: "#b3401e" },
   selectCheck: { color: "#fff", fontSize: 13, fontWeight: "900" },
@@ -464,8 +450,9 @@ const styles = StyleSheet.create({
   badgeGelb: { backgroundColor: "#f5e8c8" },
   badgeGruen: { backgroundColor: "#e3efe6" },
   badgeText: { fontSize: 10.5, fontWeight: "800", color: "#6d5f4b" },
-  editBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 8, marginLeft: 6 },
-  editBtnText: { fontSize: 12 },
+  editBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 12, paddingVertical: 6, paddingHorizontal: 8, marginRight: 10 },
+  editBtnText: { fontSize: 18 },
+  consumeBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   restoreBtn: { backgroundColor: "#e3efe6", borderRadius: 16, paddingVertical: 6, paddingHorizontal: 10 },
   restoreBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   bottomBar: { flexDirection: "row", gap: 8, paddingVertical: 10 },

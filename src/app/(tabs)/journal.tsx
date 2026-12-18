@@ -388,7 +388,7 @@ export default function JournalScreen() {
               </Pressable>
               <Pressable
                 style={styles.sortBtn}
-                onPress={() => router.navigate("/index")}
+                onPress={() => router.navigate({ pathname: "/(tabs)/index" })}
               >
                 <Text style={styles.sortBtnText}>🔍 Scannen</Text>
               </Pressable>
