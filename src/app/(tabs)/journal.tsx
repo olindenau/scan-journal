@@ -177,7 +177,7 @@ export default function JournalScreen() {
             </View>
           )}
           <View style={styles.itemInfo}>
-            <Text style={styles.rowTitle} numberOfLines={1}>
+            <Text style={styles.rowTitle} numberOfLines={2}>
               {item.name ?? `Unbekanntes Produkt #${item.code}`}
             </Text>
             <Text style={styles.rowSub} numberOfLines={1}>
@@ -450,7 +450,7 @@ const styles = StyleSheet.create({
   rowSelected: { borderColor: "#2f7d4f", borderWidth: 2, backgroundColor: "#eef7f0" },
   rowPressed: { backgroundColor: "#f3ead9" },
   selectBtn: { justifyContent: "center", paddingLeft: 10 },
-  rowMain: { flex: 1, flexDirection: "row", alignItems: "center", paddingVertical: 10 },
+  rowMain: { flex: 1, flexDirection: "row", alignItems: "center", paddingVertical: 10, minHeight: 76 },
   divider: { width: 1, backgroundColor: "#ece2cf", alignSelf: "stretch" },
   rowAction: { backgroundColor: "#eef5ee", justifyContent: "center", alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, gap: 4, minWidth: 88 },
   rowActionPressed: { backgroundColor: "#dcebe0" },
