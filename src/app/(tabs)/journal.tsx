@@ -20,6 +20,7 @@ import {
 } from "../../lib/images";
 import { loadScans, updateScan, Scan } from "../../lib/storage";
 import { SORT_OPTIONS, SortMode, sortLabel } from "../../lib/sortOptions";
+import { showBestandBackupMenu } from "../../lib/backupMenu";
 
 const SOON_DAYS = 7;
 /** Wie viele Einträge die Übersicht je Sektion zeigt — den Rest gibt es
@@ -371,6 +372,13 @@ export default function JournalScreen() {
                 >
                   <Text style={styles.addBtnText}>＋ Produkt</Text>
                 </Pressable>
+                {/* Export/Import immer erreichbar — auch bei leerem Bestand */}
+                <Pressable
+                  style={styles.menuBtn}
+                  onPress={() => showBestandBackupMenu(refresh)}
+                >
+                  <Text style={styles.menuBtnText}>⋯</Text>
+                </Pressable>
               </View>
               {view.open.length > 5 && (
                 <TextInput
@@ -430,6 +438,8 @@ const styles = StyleSheet.create({
   sectionActions: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 },
   addBtn: { backgroundColor: "#2f7d4f", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
   addBtnText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  menuBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#ece2cf", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
+  menuBtnText: { color: "#3d3327", fontSize: 15, fontWeight: "800" },
   sortBtn: { backgroundColor: "#fffdf8", borderWidth: 1, borderColor: "#d5e6d9", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
   sortBtnText: { color: "#2f7d4f", fontSize: 12, fontWeight: "800" },
   searchInput: { backgroundColor: "#fffdf8", color: "#3d3327", borderRadius: 12, borderWidth: 1, borderColor: "#ece2cf", paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, marginTop: 8 },
