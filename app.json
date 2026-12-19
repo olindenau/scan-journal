@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "de.olindenau.scanjournal",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#faf5ec",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
