@@ -22,6 +22,8 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ]
     },
@@ -34,7 +36,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Scan-Journal braucht die Kamera, um Barcodes zu scannen."
+          "cameraPermission": "Scan-Journal braucht die Kamera, um Barcodes zu scannen.",
+          "recordAudioAndroid": false
         }
       ],
       [
@@ -62,6 +65,15 @@
         "projectId": "8f7d88c3-fb59-44e1-b6f3-ff5293d61d6a"
       }
     },
-    "owner": "plaffs-team"
+    "owner": "plaffs-team",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/8f7d88c3-fb59-44e1-b6f3-ff5293d61d6a"
+    },
+    "permissions": [
+      "android.permission.CAMERA"
+    ]
   }
 }
