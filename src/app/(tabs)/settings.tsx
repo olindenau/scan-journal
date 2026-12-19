@@ -95,6 +95,7 @@ export default function SettingsScreen() {
   };
 
   const version = Constants.expoConfig?.version ?? "?";
+  const versionCode = Constants.expoConfig?.android?.versionCode;
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
@@ -146,7 +147,10 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.metaRow}>
             <Text style={styles.metaLabel}>Version</Text>
-            <Text style={styles.metaValue}>{version}</Text>
+            <Text style={styles.metaValue}>
+              {version}
+              {versionCode ? ` (Code ${versionCode})` : ""}
+            </Text>
           </View>
           <View style={styles.metaRow}>
             <Text style={styles.metaLabel}>Entwickler</Text>
